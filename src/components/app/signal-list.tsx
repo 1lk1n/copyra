@@ -2,7 +2,6 @@
 
 import { Bot, Check } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { toast } from "sonner"
 import { TraderAvatar } from "@/components/brand/trader-avatar"
 import { SideTag } from "@/components/trading/bits"
 import { AssetBadge } from "@/components/trading/live"

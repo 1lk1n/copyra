@@ -1,5 +1,6 @@
 "use client"
 
+import { DemoNote } from "@/components/app/demo-note"
 import { Pause, Play, Send, Sparkles } from "lucide-react"
 import { AnimatePresence } from "motion/react"
 import { toast } from "sonner"
@@ -98,6 +99,7 @@ export function Autopilot() {
   return (
     <div className="space-y-6">
       <PageHeader title="Autopilot" sub="Trades from the traders you choose, placed on your connected accounts within your limits. Your money never leaves your account." />
+      <DemoNote className="mb-6">Paper trading: copies run in the database at live Binance prices and close when real candles touch the target or stop. No order is sent to an exchange in the demo version.</DemoNote>
 
       <Locked needed="auto" benefit="Autopilot places your traders’ trades for you, around the clock, so you don’t have to sit in front of the screen.">
         <div className="space-y-6">

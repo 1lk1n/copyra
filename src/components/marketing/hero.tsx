@@ -11,9 +11,10 @@ import { SignalCard } from "@/components/trading/signal-card"
 import { Button } from "@/components/ui/button"
 import { pct } from "@/lib/format"
 import { SIGNALS } from "@/lib/mock/signals"
-import { TRADERS } from "@/lib/mock/traders"
+import { TRADERS, traderById } from "@/lib/mock/traders"
+import { useDemo } from "@/lib/store"
 
-const HERO_SIGNAL = SIGNALS.find((s) => s.traderId === "t1" && s.status === "active" && s.market === "crypto") ?? SIGNALS[0]
+const FALLBACK_SIGNAL = SIGNALS.find((s) => s.traderId === "t1" && s.status === "active" && s.market === "crypto") ?? SIGNALS[0]
 const ALEX = TRADERS[0]
 
 function curvePath(data: number[], w: number, h: number) {
@@ -35,6 +36,10 @@ const word = {
 }
 
 export function Hero() {
+  // newest live signal from the database once loaded; the sample card shows until then
+  const live = useDemo((s) => s.signals)
+  const HERO_SIGNAL = live.find((s) => s.status === "active") ?? FALLBACK_SIGNAL
+  const SIG_TRADER = traderById(HERO_SIGNAL.traderId)
   const { x, y } = useMouseParallax(18)
   const x2 = useTransform(x, (v) => v * -1.4)
   const y2 = useTransform(y, (v) => v * -1.4)
@@ -167,7 +172,7 @@ export function Hero() {
               title="Copyra Signals"
               body={
                 <>
-                  <b className="text-white">{ALEX.name}</b> opened a {HERO_SIGNAL.side.toUpperCase()} on {HERO_SIGNAL.symbol}.{" "}
+                  <b className="text-white">{SIG_TRADER.name}</b> opened a {HERO_SIGNAL.side.toUpperCase()} on {HERO_SIGNAL.symbol}.{" "}
                   <span className="inline-flex items-center gap-1 text-mint">
                     <Bot className="inline size-3" /> Autopilot copied it.
                   </span>

@@ -60,6 +60,7 @@ export function CourseDetail({ slug }: { slug: string }) {
           {/* player */}
           <div className="relative aspect-video overflow-hidden rounded-2xl border border-white/8" style={{ backgroundImage: `linear-gradient(135deg, ${c.gradient[0]}, ${c.gradient[1]})` }}>
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.15),transparent_50%)]" />
+            <span className="absolute top-3 left-3 z-10 rounded-full bg-navy/70 px-2.5 py-1 text-[10px] font-semibold text-warn">Video playback is not available in the demo version · progress is saved</span>
             <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
               {access ? (
                 <>

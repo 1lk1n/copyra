@@ -1,12 +1,9 @@
 import { BadgeCheck, Scale, ShieldCheck, Timer } from "lucide-react"
-import { TraderAvatar } from "@/components/brand/trader-avatar"
 import { Page } from "@/components/motion/page"
-import { Marquee, Reveal } from "@/components/motion/primitives"
+import { Reveal } from "@/components/motion/primitives"
 import { DemoChip, SectionHeading } from "@/components/trading/bits"
 import { LeaderboardTable, Podium } from "@/components/trading/leaderboard"
-import { maskUser, usd } from "@/lib/format"
-import { FOLLOWER_WINS } from "@/lib/mock/events"
-import { traderById } from "@/lib/mock/traders"
+import { WinsStrip } from "@/components/trading/live"
 
 export const metadata = { title: "Leaderboard" }
 
@@ -23,21 +20,7 @@ export default function LeaderboardPage() {
       <Podium />
 
       <Reveal className="my-10">
-        <Marquee speed={60}>
-          {FOLLOWER_WINS.map((w) => {
-            const t = traderById(w.traderId)
-            return (
-              <div key={w.id} className="mx-2 flex items-center gap-2.5 rounded-full border border-white/8 bg-card py-1.5 pr-4 pl-1.5 text-sm">
-                <TraderAvatar trader={t} size={26} />
-                <span className="text-muted-foreground">{maskUser(w.user)}</span>
-                <span className="font-semibold text-mint tabular-nums">{usd(w.amount, { sign: true })}</span>
-                <span className="whitespace-nowrap text-muted-foreground">
-                  following {t.name} · {w.days}d
-                </span>
-              </div>
-            )
-          })}
-        </Marquee>
+        <WinsStrip />
       </Reveal>
 
       <LeaderboardTable />

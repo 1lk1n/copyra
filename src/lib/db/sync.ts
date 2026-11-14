@@ -83,7 +83,7 @@ function applyPositions(list: Position[]) {
   }
 }
 
-let logQueue: LogEntry[] = []
+const logQueue: LogEntry[] = []
 let logTimer: ReturnType<typeof setInterval> | null = null
 
 async function refreshActivity() {

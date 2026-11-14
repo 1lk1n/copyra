@@ -7,17 +7,18 @@ import { TraderAvatar } from "@/components/brand/trader-avatar"
 import { Morph } from "@/components/motion/page"
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/primitives"
 import { platformById } from "@/lib/config"
-import { compact, maskUser, pct, usd } from "@/lib/format"
+import { useTape } from "@/lib/db/tape"
+import { ago, compact, pct, usd } from "@/lib/format"
 import { COURSES } from "@/lib/mock/courses"
-import { FOLLOWER_WINS } from "@/lib/mock/events"
-import { signalsByTrader } from "@/lib/mock/signals"
 import { traderBySlug } from "@/lib/mock/traders"
 import { useDemo } from "@/lib/store"
+import { useNow } from "@/lib/use-now"
 import { cn } from "@/lib/utils"
 import { DemoChip, LevelBadge, Verified } from "./bits"
 import { CopySimulator } from "./calculators"
 import { EquityChart } from "./equity-chart"
 import { FollowButton } from "./follow-button"
+import { LiveStats } from "./live-stats"
 import { Movement } from "./leaderboard"
 import { SignalCard } from "./signal-card"
 
@@ -26,12 +27,13 @@ const MONTHS = ["Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "
 export function TraderProfile({ slug, backHref, backLabel }: { slug: string; backHref: string; backLabel: string }) {
   const t = traderBySlug(slug)!
   const following = useDemo((s) => s.following.some((f) => f.traderId === t.id))
-  const signals = signalsByTrader(t.id)
+  const all = useDemo((s) => s.signals)
+  const signals = all.filter((s) => s.traderId === t.id)
   const active = signals.filter((s) => s.status === "active")
   const closed = signals.filter((s) => s.status === "closed")
   const courses = COURSES.filter((c) => c.author === t.id)
-  const wins = FOLLOWER_WINS.filter((w) => w.traderId === t.id).slice(0, 3)
-  const anonRows = wins.length ? wins : FOLLOWER_WINS.slice(0, 3)
+  const anonRows = useTape({ limit: 4, traderId: t.id, kind: "profit" }) ?? []
+  const now = useNow()
 
   return (
     <div className="space-y-6">
@@ -98,6 +100,8 @@ export function TraderProfile({ slug, backHref, backLabel }: { slug: string; bac
         </div>
       </div>
 
+      <LiveStats traderId={t.id} />
+
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <Reveal className="rounded-2xl border border-white/8 bg-card p-5">
           <EquityChart equity={t.equity} />
@@ -140,14 +144,18 @@ export function TraderProfile({ slug, backHref, backLabel }: { slug: string; bac
             <p className="text-xs text-muted-foreground">
               Total follower profit, past 12 months · {pct(t.followersInProfit, { decimals: 0 })} of followers in profit · avg {usd(t.avgFollowerGain, { sign: true })}
             </p>
-            <ul className="mt-4 space-y-2">
+            <p className="mt-4 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Latest live wins on Copyra</p>
+            <ul className="mt-2 space-y-2">
               {anonRows.map((w) => (
                 <li key={w.id} className="flex items-center justify-between rounded-xl bg-secondary px-3 py-2 text-sm">
-                  <span className="text-muted-foreground">{maskUser(w.user)}</span>
-                  <span className="text-xs text-muted-foreground">{w.days} days</span>
-                  <span className="font-semibold text-mint tabular-nums">{usd(w.amount, { sign: true })}</span>
+                  <span className="text-muted-foreground">{w.maskedUser}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {w.symbol} · {now ? ago(Math.max(0, now - w.at) / 1000) : ""}
+                  </span>
+                  <span className="font-semibold text-mint tabular-nums">{usd(w.amount, { sign: true, decimals: true })}</span>
                 </li>
               ))}
+              {!anonRows.length && <li className="rounded-xl bg-secondary px-3 py-2 text-xs text-muted-foreground">No closed copies yet. Wins show here when targets are hit.</li>}
             </ul>
           </Reveal>
         </div>
@@ -155,7 +163,8 @@ export function TraderProfile({ slug, backHref, backLabel }: { slug: string; bac
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <div>
-          <h2 className="mb-4 text-xl font-bold text-white">Signals</h2>
+          <h2 className="mb-4 text-xl font-bold text-white">Live signals</h2>
+          {!signals.length && <p className="rounded-2xl border border-white/8 bg-card p-5 text-sm text-muted-foreground">No live signals from {t.name} yet.</p>}
           <div className="grid gap-4 md:grid-cols-2">
             {active.map((s) => (
               <SignalCard key={s.id} signal={s} showTrader={false} locked={!following} />

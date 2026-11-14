@@ -2,8 +2,10 @@
 
 import { BarChart3, CalendarClock, ImageIcon, TrendingUp } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { supabase } from "@/lib/supabase/client"
+import type { Post } from "@/lib/mock/feed"
 import { Panel, PageHeader } from "@/components/app/ui"
 import { UserAvatar } from "@/components/brand/trader-avatar"
 import { PostCard } from "@/components/feed/post-card"
@@ -22,16 +24,65 @@ const TABS = [
   { id: "official", label: "Official" },
 ] as const
 
+/** Posts people wrote on the live site (stored in the database), newest first, with real like counts. */
+function useStoredPosts() {
+  const uid = useDemo((s) => s.uid)
+  const traderId = useDemo((s) => s.traderId)
+  const [posts, setPosts] = useState<Post[]>([])
+  useEffect(() => {
+    let alive = true
+    const sb = supabase()
+    const load = async () => {
+      const [{ data }, { data: counts }] = await Promise.all([
+        sb.from("posts").select("*").order("created_at", { ascending: false }).limit(50),
+        sb.rpc("reaction_counts"),
+      ])
+      if (!alive || !data) return
+      const likes = new Map<string, number>()
+      for (const c of (counts ?? []) as { post_id: string; kind: string; n: number }[]) if (c.kind === "like") likes.set(c.post_id, Number(c.n))
+      setPosts(
+        data.map((r) => ({
+          id: r.id,
+          author: r.trader_id ?? (r.user_id === uid ? "me" : "member"),
+          authorName: r.author_name,
+          kind: r.kind === "signal" ? "signal" : "text",
+          text: r.body,
+          signalId: r.signal_id ?? undefined,
+          tags: r.tags ?? [],
+          minutesAgo: 0,
+          createdAt: Date.parse(r.created_at),
+          likes: likes.get(r.id) ?? 0,
+          comments: 0,
+          reposts: 0,
+          stored: true,
+        })),
+      )
+    }
+    void load()
+    const ch = sb
+      .channel(`posts-${Math.random().toString(36).slice(2, 7)}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "posts" }, () => void load())
+      .subscribe()
+    return () => {
+      alive = false
+      void sb.removeChannel(ch)
+    }
+  }, [uid, traderId])
+  return posts
+}
+
 export function Feed() {
   const user = useDemo((s) => s.user)!
   const mine = useDemo((s) => s.posts)
   const following = useDemo((s) => s.following)
   const addPost = useDemo((s) => s.addPost)
   const addXp = useDemo((s) => s.addXp)
+  const traderIdMe = useDemo((s) => s.traderId)
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("all")
   const [text, setText] = useState("")
 
-  const all = [...mine, ...POSTS]
+  const stored = useStoredPosts()
+  const all = [...mine.filter((m) => !stored.some((s) => s.text === m.text && s.author === m.author)), ...stored, ...POSTS]
   const pinned = all.filter((p) => p.pinned)
   const rest = all.filter((p) => !p.pinned)
   const ids = new Set(following.map((f) => f.traderId))
@@ -39,14 +90,14 @@ export function Feed() {
     tab === "official"
       ? all.filter((p) => p.author === "copyra")
       : tab === "following"
-        ? rest.filter((p) => ids.has(p.author) || p.author === "me" || (user.role === "trader" && p.author === "t1"))
+        ? rest.filter((p) => ids.has(p.author) || p.author === "me" || (!!traderIdMe && p.author === traderIdMe))
         : [...pinned, ...rest]
 
   const post = () => {
     if (!text.trim()) return
     addPost({
       id: `me-${Date.now()}`,
-      author: user.role === "trader" ? "t1" : "me",
+      author: (user.role === "trader" && traderIdMe) || "me",
       kind: "text",
       text,
       minutesAgo: 0,

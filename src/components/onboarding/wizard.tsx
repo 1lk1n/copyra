@@ -1,5 +1,6 @@
 "use client"
 
+import { DemoNote } from "@/components/app/demo-note"
 import { ArrowLeft, ArrowRight, Bot, PartyPopper, Wallet } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -196,6 +197,7 @@ export function OnboardingWizard() {
                 <div className="mb-6 flex justify-center">
                   <BillingToggle yearly={yearly} onChange={setYearly} />
                 </div>
+                <DemoNote className="mx-auto mb-6 max-w-xl">Simulation: no card is charged in the demo version. Your plan choice is saved to your account.</DemoNote>
                 <div className="grid gap-4 md:grid-cols-3">
                   {PLANS.map((p) => (
                     <div key={p.id} className={cn("rounded-2xl transition-all", (plan ?? preselected) === p.id && "ring-2 ring-mint ring-offset-4 ring-offset-navy")}>

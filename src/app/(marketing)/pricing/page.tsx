@@ -23,6 +23,7 @@ export default function PricingPage() {
         <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">Start with signals. Upgrade to Autopilot when you want trades placed for you, or go Pro for AI insights and advanced risk controls.</p>
       </div>
 
+      <p className="mx-auto mb-8 max-w-xl rounded-xl border border-warn/25 bg-warn/[0.07] px-3 py-2 text-center text-[12px] text-warn/90">Demo version: checkout is simulated and no card is charged. Prices are placeholders.</p>
       <PricingPlans />
 
       <section className="mt-24">

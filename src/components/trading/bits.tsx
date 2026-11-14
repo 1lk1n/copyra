@@ -121,7 +121,7 @@ export function DemoChip({ className }: { className?: string }) {
   if (!SHOW_DEMO_BADGE) return null
   return (
     <span className={cn("rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase", className)}>
-      Demo data
+      Sample track records · live stats on profiles
     </span>
   )
 }

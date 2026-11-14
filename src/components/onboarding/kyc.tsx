@@ -1,5 +1,6 @@
 "use client"
 
+import { DemoNote } from "@/components/app/demo-note"
 import { BadgeCheck, Camera, Check, CreditCard, FileText, IdCard, Loader2, ScanFace, Upload } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useState } from "react"
@@ -48,6 +49,7 @@ export function KycFlow({ onDone }: { onDone: () => void }) {
 
   return (
     <div>
+      <DemoNote className="mb-4">Simulation: no documents are uploaded or checked in the demo version. A KYC provider (e.g. Sumsub) plugs in here.</DemoNote>
       <div className="mb-6 flex gap-1.5">
         {subs.map((s, i) => (
           <span key={s} className={cn("h-1 flex-1 rounded-full transition-colors duration-500", subs.indexOf(sub) >= i ? "bg-mint" : "bg-white/10")} />

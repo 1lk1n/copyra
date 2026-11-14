@@ -6,12 +6,12 @@ import { useEffect, useRef, useState } from "react"
 import { BrandIcon } from "@/components/brand/brand-icon"
 import { TraderAvatar } from "@/components/brand/trader-avatar"
 import { Marquee } from "@/components/motion/primitives"
-import { ago, maskUser, price as fmtPrice, usd } from "@/lib/format"
+import { useTape, type TapeEvent } from "@/lib/db/tape"
+import { ago, price as fmtPrice, usd } from "@/lib/format"
 import { ASSETS, assetBySymbol } from "@/lib/mock/assets"
-import { INITIAL_EVENTS, makeEvent, type LiveEvent } from "@/lib/mock/events"
-import { mulberry32 } from "@/lib/mock/seed"
 import { traderById } from "@/lib/mock/traders"
 import { useChange24, usePrice, usePrices } from "@/lib/prices"
+import { useNow } from "@/lib/use-now"
 import { cn } from "@/lib/utils"
 import { LiveDot } from "./bits"
 
@@ -78,33 +78,22 @@ export function TickerTape({ className }: { className?: string }) {
   )
 }
 
-function eventText(e: LiveEvent) {
-  if (e.kind === "copied") return <>copied a {e.side} on <b className="text-white">{e.symbol}</b></>
-  if (e.kind === "target") return <>hit target on <b className="text-white">{e.symbol}</b></>
+function eventText(e: TapeEvent) {
+  if (e.kind === "copy") return <>{e.auto ? "auto-copied" : "copied"} a {e.side} on <b className="text-white">{e.symbol}</b></>
+  if (e.kind === "profit") return <>closed <b className="text-white">{e.symbol}</b> in profit</>
   return <>closed <b className="text-white">{e.symbol}</b> {e.side}</>
 }
 
-/** Real-time "last transactions" feed with anonymized users. */
-export function LiveTradesFeed({ className, max = 7, interval = 2600 }: { className?: string; max?: number; interval?: number }) {
-  const [events, setEvents] = useState<LiveEvent[]>(INITIAL_EVENTS.slice(0, max))
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const r = mulberry32(Date.now() % 100000)
-    let n = 0
-    const id = setInterval(() => {
-      setEvents((prev) => [makeEvent(r, `live-${n++}`, 0), ...prev].slice(0, max))
-    }, interval + Math.random() * 800)
-    const t = setInterval(() => setTick((x) => x + 1), 1000)
-    return () => {
-      clearInterval(id)
-      clearInterval(t)
-    }
-  }, [max, interval])
+/** Real "last transactions" feed: anonymised paper trades from the database, live. */
+export function LiveTradesFeed({ className, max = 7 }: { className?: string; max?: number; interval?: number }) {
+  const events = useTape({ limit: max })
+  const now = useNow()
 
+  if (events && !events.length) return <p className={cn("py-8 text-center text-sm text-muted-foreground", className)}>No trades yet. The first copied signal shows up here.</p>
   return (
     <ul className={cn("relative space-y-2", className)}>
       <AnimatePresence initial={false}>
-        {events.map((e) => {
+        {(events ?? []).map((e) => {
           const t = traderById(e.traderId)
           return (
             <motion.li
@@ -119,19 +108,18 @@ export function LiveTradesFeed({ className, max = 7, interval = 2600 }: { classN
               <AssetBadge symbol={e.symbol} className="size-8" />
               <div className="min-w-0 flex-1 text-sm">
                 <p className="truncate text-muted-foreground">
-                  <span className="font-medium text-foreground">{maskUser(e.user)}</span> {eventText(e)}
+                  <span className="font-medium text-foreground">{e.maskedUser}</span> {eventText(e)}
                 </p>
                 <p className="truncate text-xs text-muted-foreground/80">
-                  via <Link href={`/traders/${t.slug}`} className="hover:text-brand-light">{t.name}</Link> ·{" "}
-                  {ago(e.secondsAgo + (e.id.startsWith("live") ? 0 : tick))}
+                  via <Link href={`/traders/${t.slug}`} className="hover:text-brand-light">{t.name}</Link> · {now ? ago(Math.max(0, now - e.at) / 1000) : "now"} · paper trade
                 </p>
               </div>
               <div className="text-right text-sm">
-                {e.kind === "copied" ? (
+                {e.kind === "copy" ? (
                   <span className="font-semibold text-white tabular-nums">{usd(e.amount)}</span>
                 ) : (
-                  <span className={cn("font-semibold tabular-nums", e.pnl >= 0 ? "text-mint" : "text-loss")}>
-                    {usd(e.pnl, { sign: true, decimals: true })}
+                  <span className={cn("font-semibold tabular-nums", e.amount >= 0 ? "text-mint" : "text-loss")}>
+                    {usd(e.amount, { sign: true, decimals: true })}
                   </span>
                 )}
               </div>
@@ -140,6 +128,30 @@ export function LiveTradesFeed({ className, max = 7, interval = 2600 }: { classN
         })}
       </AnimatePresence>
     </ul>
+  )
+}
+
+/** Real anonymised follower wins (closed paper trades in profit). */
+export function WinsStrip() {
+  const wins = useTape({ limit: 16, kind: "profit" })
+  if (!wins) return <div className="h-10" />
+  if (!wins.length) return <p className="text-center text-sm text-muted-foreground">Follower wins appear here as soon as copied trades close in profit.</p>
+  return (
+    <Marquee speed={60}>
+      {wins.map((w) => {
+        const t = traderById(w.traderId)
+        return (
+          <div key={w.id} className="mx-2 flex items-center gap-2.5 rounded-full border border-white/8 bg-card py-1.5 pr-4 pl-1.5 text-sm">
+            <TraderAvatar trader={t} size={26} />
+            <span className="text-muted-foreground">{w.maskedUser}</span>
+            <span className="font-semibold text-mint tabular-nums">{usd(w.amount, { sign: true, decimals: true })}</span>
+            <span className="whitespace-nowrap text-muted-foreground">
+              {w.symbol} via {t.name} · live paper trade
+            </span>
+          </div>
+        )
+      })}
+    </Marquee>
   )
 }
 

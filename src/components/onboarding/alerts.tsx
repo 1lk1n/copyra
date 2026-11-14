@@ -1,5 +1,6 @@
 "use client"
 
+import { DemoNote } from "@/components/app/demo-note"
 import { BellRing, Mail, Send } from "lucide-react"
 import { toast } from "sonner"
 import { PhoneNotification } from "@/components/trading/notification"
@@ -32,6 +33,7 @@ export function AlertSettings() {
 
   return (
     <div className="space-y-3">
+      <DemoNote>Alerts arrive in the app in real time. Telegram and Gmail delivery is not available in the demo version; the previews show how they will look.</DemoNote>
       <div className="rounded-2xl border border-white/8 bg-card p-4">
         <div className="flex items-center gap-3">
           <span className="flex size-10 items-center justify-center rounded-xl bg-[#229ED9] text-white">

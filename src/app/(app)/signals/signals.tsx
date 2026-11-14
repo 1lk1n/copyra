@@ -2,7 +2,6 @@
 
 import { Bot, Check, ChevronRight, Sparkles } from "lucide-react"
 import { useState } from "react"
-import { toast } from "sonner"
 import { PageHeader } from "@/components/app/ui"
 import { useFeedSignals } from "@/components/app/signal-list"
 import { Stagger, StaggerItem } from "@/components/motion/primitives"
@@ -95,6 +94,7 @@ function Copilot({ s }: { s: Signal }) {
         </p>
         <p className="mt-1.5 text-sm text-white/90">{s.copilot}</p>
         <p className="mt-2 text-[11px] text-muted-foreground">Risk Guard: size adjusted for current volatility. Auto-pause at −12% drawdown is active.</p>
+        <p className="mt-1 text-[10px] text-warn/80">Copilot text is generated from the signal&apos;s numbers. The AI model is not connected in the demo version.</p>
       </div>
     )
   return (

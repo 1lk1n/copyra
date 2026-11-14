@@ -1,5 +1,6 @@
 "use client"
 
+import { DemoNote } from "@/components/app/demo-note"
 import { BadgeCheck, RotateCcw } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -23,6 +24,7 @@ export function Settings() {
   const setPlan = useDemo((s) => s.setPlan)
   const login = useDemo((s) => s.login)
   const reset = useDemo((s) => s.reset)
+  const isDemo = useDemo((s) => s.isDemo)
   const [yearly, setYearly] = useState(billing === "yearly")
   const [name, setName] = useState(user.name)
 
@@ -68,6 +70,7 @@ export function Settings() {
       </div>
 
       <Panel title={user.role === "trader" ? "Creator plan" : "Plan and billing"} action={user.role === "follower" && <BillingToggle yearly={yearly} onChange={setYearly} />}>
+        <DemoNote className="mb-4">Simulation: switching plans is saved to your account, but no card is charged in the demo version.</DemoNote>
         {user.role === "trader" ? (
           <CreatorStrip />
         ) : (
@@ -88,18 +91,24 @@ export function Settings() {
         )}
       </Panel>
 
-      <Panel title="Demo">
+      <Panel title="Your data">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">Clear everything stored in this browser and start the demo from scratch.</p>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              reset()
-              router.push("/")
-            }}
-          >
-            <RotateCcw /> Reset demo
-          </Button>
+          <p className="text-sm text-muted-foreground">
+            {isDemo
+              ? "This is a shared demo account, so it cannot be reset. Trades and history are shared with everyone using it."
+              : "Delete your trades, history, posts and progress from the database, restore $10,000 in demo funds and log out."}
+          </p>
+          {!isDemo && (
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                await reset()
+                router.push("/")
+              }}
+            >
+              <RotateCcw /> Reset my data
+            </Button>
+          )}
         </div>
       </Panel>
     </div>

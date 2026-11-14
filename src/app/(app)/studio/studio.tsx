@@ -31,14 +31,10 @@ export function Studio() {
   const monthly = creatorMonthlyEarnings(ME.followers)
   const courseIncome = 3410 * 79 * COURSE_SHARE / 12
 
-  const months = useMemo(
-    () =>
-      MONTHS.map((m, i) => {
-        const growth = 0.35 + (0.65 * (i + 1)) / 12
-        return { m, subs: Math.round(monthly * growth), courses: Math.round(courseIncome * (0.6 + 0.4 * ((i * 7) % 5) / 4)) }
-      }),
-    [monthly, courseIncome],
-  )
+  const months = MONTHS.map((m, i) => {
+    const growth = 0.35 + (0.65 * (i + 1)) / 12
+    return { m, subs: Math.round(monthly * growth), courses: Math.round(courseIncome * (0.6 + 0.4 * ((i * 7) % 5) / 4)) }
+  })
 
   const subscribers = useMemo(() => {
     const r = mulberry32(99)

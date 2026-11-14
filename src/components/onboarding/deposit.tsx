@@ -1,5 +1,6 @@
 "use client"
 
+import { DemoNote } from "@/components/app/demo-note"
 import { Bitcoin, Building2, Check, Copy, CreditCard, Loader2 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useState } from "react"
@@ -56,6 +57,7 @@ export function DepositForm({ onDone }: { onDone?: () => void }) {
 
   return (
     <div className="space-y-5">
+      <DemoNote>Simulation: no card is charged and no money moves in the demo version. The amount is added to your demo balance.</DemoNote>
       <div className="grid grid-cols-3 gap-2">
         {METHODS.map((m) => (
           <button

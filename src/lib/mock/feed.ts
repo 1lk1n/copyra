@@ -1,6 +1,8 @@
 export interface Post {
   id: string
-  author: string // trader id, "copyra", or "me"
+  author: string // trader id, "copyra", "me" or "member"
+  authorName?: string
+  stored?: boolean
   kind: "text" | "signal" | "poll" | "course" | "announcement"
   text: string
   minutesAgo: number

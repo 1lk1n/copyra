@@ -34,16 +34,18 @@ function Author({ post }: { post: Post }) {
         </div>
       </div>
     )
-  if (post.author === "me")
+  if (post.author === "me" || post.author === "member") {
+    const name = post.author === "me" ? (user?.name ?? "You") : (post.authorName ?? "Copyra member")
     return (
       <div className="flex items-center gap-3">
-        <UserAvatar name={user?.name ?? "You"} size={40} />
+        <UserAvatar name={name} size={40} />
         <div>
-          <p className="font-semibold text-white">{user?.name ?? "You"}</p>
-          <p className="text-xs text-muted-foreground">{when}</p>
+          <p className="font-semibold text-white">{name}</p>
+          <p className="text-xs text-muted-foreground">Member · {when}</p>
         </div>
       </div>
     )
+  }
   const t = traderById(post.author)
   return (
     <div className="flex items-center gap-3">
@@ -91,10 +93,11 @@ export function PostCard({ post }: { post: Post }) {
   const saved = useDemo((s) => !!s.saves[post.id])
   const toggleLike = useDemo((s) => s.toggleLike)
   const toggleSave = useDemo((s) => s.toggleSave)
-  const published = useDemo((s) => s.publishedSignals)
+  const live = useDemo((s) => s.signals)
   const signal =
     post.kind === "signal"
-      ? (published.find((s) => s.id === post.signalId) ??
+      ? (live.find((s) => s.id === post.signalId) ??
+        live.find((s) => s.traderId === post.author && s.status === "active") ??
         SIGNALS.find((s) => s.traderId === post.author && s.status === "active") ??
         SIGNALS.find((s) => s.traderId === post.author))
       : undefined

@@ -26,7 +26,7 @@ export function SignalToast({ id, signal, channel, auto, pro }: { id: string | n
             <Mail className="size-3 text-[#EA4335]" />
           </span>
         )}
-        {channel === "telegram" ? "Telegram · Copyra Signals" : "Gmail · Copyra"} · now
+        In-app alert · {channel === "telegram" ? "Telegram" : "Gmail"} preview · now
         <button onClick={() => toast.dismiss(id)} className="ml-auto hover:text-white" aria-label="Dismiss">
           <X className="size-3.5" />
         </button>
