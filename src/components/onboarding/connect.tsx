@@ -11,8 +11,10 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { PLATFORMS, type Platform, type PlatformMarket } from "@/lib/config"
 import { pct, usd } from "@/lib/format"
-import { useDemo } from "@/lib/store"
+import { DemoNote } from "@/components/app/demo-note"
+import { useDemo, type Connection } from "@/lib/store"
 import { cn } from "@/lib/utils"
+import { connectWallet, installUrl, phantomDeepLink } from "@/lib/wallet"
 
 export function PlatformGrid({ onPick, className }: { onPick: (p: Platform) => void; className?: string }) {
   const [market, setMarket] = useState<PlatformMarket>("crypto")
@@ -47,18 +49,135 @@ export function PlatformGrid({ onPick, className }: { onPick: (p: Platform) => v
             >
               <BrandIcon icon={p.icon} name={p.name} color={p.color} className="size-12" />
               <span className="text-sm font-semibold text-white">{p.name}</span>
-              <span className="text-[11px] text-muted-foreground">{connected ? "Connected" : p.auth === "oauth" ? "One-click connect" : "API key"}</span>
+              <span className="text-[11px] text-muted-foreground">{connected ? "Connected" : p.auth === "wallet" ? "Live · sign to connect" : p.auth === "oauth" ? "One-click (simulated)" : "API key (simulated)"}</span>
+              {p.auth === "wallet" && !connected && <span className="absolute top-2 left-2 rounded-full bg-mint/15 px-1.5 py-0.5 text-[9px] font-bold text-mint uppercase">Live</span>}
               {connected && <Check className="absolute top-2.5 right-2.5 size-4 text-mint" />}
             </motion.button>
           )
         })}
       </div>
-      <p className="mt-3 text-[11px] text-muted-foreground">Trademarks belong to their owners. Integrations shown for demonstration.</p>
+      <p className="mt-3 text-[11px] text-muted-foreground">
+        Phantom and Solflare connect for real (read-only, signature proves ownership). Other exchanges and brokers are not available in the demo version and add a simulated connection. Trademarks belong to their owners.
+      </p>
     </div>
   )
 }
 
 type Stage = "form" | "working" | "verify" | "done"
+
+const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
+
+/** Real wallet connection: approve in the wallet, sign an ownership message, read balances from Solana mainnet. */
+function WalletFlow({ platform: p, purpose, onDone }: { platform: Platform; purpose: "follower" | "trader"; onDone: () => void }) {
+  const setTraderVerified = useDemo((s) => s.setTraderVerified)
+  const [step, setStep] = useState<"idle" | "approve" | "sign" | "verify" | "done" | "missing">("idle")
+  const [conn, setConn] = useState<Connection | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const start = async () => {
+    setError(null)
+    try {
+      const c = await connectWallet(p.id, setStep)
+      useDemo.setState((s) => ({ connections: [...s.connections.filter((x) => x.id !== c.id), c] }))
+      if (purpose === "trader") setTraderVerified()
+      setConn(c)
+      setStep("done")
+      toast.success(`${p.name} verified`, { description: `${short(c.address ?? "")} · ${usd(c.balance)}` })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (msg === "NO_WALLET") return setStep("missing")
+      setError(/reject|denied|cancel/i.test(msg) ? "Request cancelled in the wallet." : msg)
+      setStep("idle")
+    }
+  }
+
+  if (step === "missing")
+    return (
+      <div className="space-y-3 py-2 text-center">
+        <p className="font-semibold text-white">{p.name} is not installed in this browser</p>
+        <p className="text-sm text-muted-foreground">Install the extension, then reload this page. On a phone, open Copyra inside the {p.name} app.</p>
+        <div className="grid gap-2">
+          <Button asChild variant="outline">
+            <a href={installUrl(p.id)} target="_blank" rel="noreferrer">
+              Get {p.name} <ExternalLink />
+            </a>
+          </Button>
+          {p.id === "phantom" && (
+            <Button asChild variant="ghost">
+              <a href={typeof window !== "undefined" ? phantomDeepLink() : "#"}>Open in the Phantom app</a>
+            </Button>
+          )}
+        </div>
+      </div>
+    )
+
+  if (step === "done" && conn)
+    return (
+      <div className="flex flex-col items-center py-2 text-center">
+        <span className="flex size-16 items-center justify-center rounded-full bg-mint/15">
+          <BadgeCheck className="size-9 text-mint" />
+        </span>
+        <p className="mt-4 text-lg font-bold text-white">Ownership verified</p>
+        <p className="font-mono text-xs text-muted-foreground">{conn.address}</p>
+        <div className="mt-4 grid w-full grid-cols-3 gap-2">
+          {[
+            ["SOL", (conn.meta?.sol ?? 0).toFixed(4)],
+            ["USDC", (conn.meta?.usdc ?? 0).toFixed(2)],
+            [purpose === "trader" ? "On-chain txs" : "Value", purpose === "trader" ? String(conn.meta?.txCount ?? 0) : usd(conn.balance)],
+          ].map(([k, v]) => (
+            <div key={k} className="rounded-xl bg-secondary py-2.5">
+              <p className="text-[10px] text-muted-foreground uppercase">{k}</p>
+              <p className="font-bold text-white tabular-nums">{v}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Read live from Solana mainnet.{" "}
+          {purpose === "trader"
+            ? conn.meta?.firstTx
+              ? `On-chain history since ${new Date(conn.meta.firstTx).toLocaleDateString("en-US", { month: "short", year: "numeric" })}.`
+              : "No on-chain history yet."
+            : "Copied trades run as paper trades in the demo version; nothing is sent from your wallet."}
+        </p>
+        <Button className="mt-5 w-full" variant="mint" onClick={onDone}>
+          Done
+        </Button>
+      </div>
+    )
+
+  const busy = step !== "idle"
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2 rounded-xl bg-secondary p-3 text-sm">
+        <p className="text-xs font-semibold text-muted-foreground uppercase">What happens</p>
+        {(
+          [
+            ["approve", "Approve the connection in " + p.name],
+            ["sign", "Sign a one-time message (no transaction, no fee)"],
+            ["verify", "Copyra checks the signature and reads your balances"],
+          ] as const
+        ).map(([k, label], i) => {
+          const order = ["approve", "sign", "verify"]
+          const done = busy && order.indexOf(step) > i
+          const active = step === k
+          return (
+            <div key={k} className="flex items-center gap-2 text-white/90">
+              {done ? <Check className="size-4 text-mint" /> : active ? <Loader2 className="size-4 animate-spin text-brand-light" /> : <ShieldCheck className="size-4 text-muted-foreground" />}
+              {label}
+            </div>
+          )
+        })}
+        <div className="flex items-center gap-2 text-white/50">
+          <Lock className="size-4" /> Copyra can never move funds from your wallet
+        </div>
+      </div>
+      {error && <p className="text-sm text-loss">{error}</p>}
+      <Button size="lg" className="w-full" onClick={start} disabled={busy}>
+        {busy ? (step === "approve" ? `Waiting for ${p.name}…` : step === "sign" ? "Sign the message in your wallet…" : "Verifying…") : `Connect ${p.name}`}
+      </Button>
+    </div>
+  )
+}
 
 export function ConnectDialog({ platform, onClose, purpose = "follower" }: { platform: Platform | null; onClose: () => void; purpose?: "follower" | "trader" }) {
   const connect = useDemo((s) => s.connect)
@@ -117,6 +236,9 @@ export function ConnectDialog({ platform, onClose, purpose = "follower" }: { pla
                 </DialogDescription>
               </div>
             </div>
+            {p.auth === "wallet" ? (
+              <WalletFlow platform={p} purpose={purpose} onDone={close} />
+            ) : (
             <AnimatePresence mode="wait">
               {stage === "form" && (
                 <motion.div key="form" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="space-y-4">
@@ -152,8 +274,9 @@ export function ConnectDialog({ platform, onClose, purpose = "follower" }: { pla
                       </span>
                     </div>
                   </div>
+                  <DemoNote>Not available in the demo version. This adds a simulated {p.name} connection so you can explore. Phantom connects for real.</DemoNote>
                   <Button size="lg" className="w-full" onClick={run}>
-                    {p.auth === "oauth" ? `Continue with ${p.name}` : "Connect securely"}
+                    {p.auth === "oauth" ? `Continue with ${p.name}` : "Connect securely"} (simulated)
                   </Button>
                 </motion.div>
               )}
@@ -218,6 +341,7 @@ export function ConnectDialog({ platform, onClose, purpose = "follower" }: { pla
                 </motion.div>
               )}
             </AnimatePresence>
+            )}
           </>
         )}
       </DialogContent>

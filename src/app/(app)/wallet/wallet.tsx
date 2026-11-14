@@ -1,6 +1,8 @@
 "use client"
 
-import { ArrowDownLeft, ArrowUpRight, Link2, Plus, Unlink, Wallet as WalletIcon } from "lucide-react"
+import { ArrowDownLeft, ArrowUpRight, Link2, Plus, RefreshCw, Unlink, Wallet as WalletIcon } from "lucide-react"
+import { DemoNote, LiveBadge, SimBadge } from "@/components/app/demo-note"
+import { refreshWallet } from "@/lib/actions/wallet"
 import { useState } from "react"
 import { toast } from "sonner"
 import { Panel, PageHeader, StatTiles, usePortfolio } from "@/components/app/ui"
@@ -41,10 +43,11 @@ export function Wallet() {
           </>
         }
       />
+      <DemoNote>Deposits and card payments are simulations: no real money moves in the demo version. Your account trades with $10,000 of demo funds.</DemoNote>
       <StatTiles
         items={[
           { label: "Total value", icon: WalletIcon, value: usd(pf.total, { decimals: true }) },
-          { label: "Copyra balance", value: usd(balance, { decimals: true }), sub: <span className="text-muted-foreground">Held by regulated partner</span> },
+          { label: "Copyra balance", value: usd(balance, { decimals: true }), sub: <span className="text-muted-foreground">Demo funds for paper trading</span> },
           { label: "Connected accounts", value: usd(pf.connected), sub: <span className="text-muted-foreground">{connections.length} platforms</span> },
           { label: "In open trades", value: usd(pf.invested), sub: <span className="text-muted-foreground">{pf.open.length} positions</span> },
         ]}
@@ -59,12 +62,37 @@ export function Wallet() {
                 <div key={c.id} className="flex items-center gap-3 rounded-xl bg-secondary/70 px-3 py-3">
                   <BrandIcon icon={p.icon} name={p.name} color={p.color} className="size-10" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-white">{p.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {c.mode === "oauth" ? "OAuth" : "API key"} · {c.canTrade ? (role === "trader" ? "Verified · trading" : "Trading enabled") : "Read-only"} · withdrawals off
+                    <p className="flex flex-wrap items-center gap-1.5 font-semibold text-white">
+                      {p.name} {c.mode === "wallet" ? <LiveBadge>Ownership verified</LiveBadge> : <SimBadge />}
                     </p>
+                    {c.mode === "wallet" && c.address ? (
+                      <p className="truncate text-xs text-muted-foreground">
+                        <a href={`https://solscan.io/account/${c.address}`} target="_blank" rel="noreferrer" className="font-mono hover:text-white">
+                          {c.address.slice(0, 4)}…{c.address.slice(-4)}
+                        </a>{" "}
+                        · {(c.meta?.sol ?? 0).toFixed(4)} SOL · {(c.meta?.usdc ?? 0).toFixed(2)} USDC · mainnet, read-only
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {c.mode === "oauth" ? "OAuth" : "API key"} · {c.canTrade ? (role === "trader" ? "Verified · trading" : "Trading enabled") : "Read-only"} · not available in the demo version
+                      </p>
+                    )}
                   </div>
                   <span className="font-semibold text-white tabular-nums">{usd(c.balance)}</span>
+                  {c.mode === "wallet" && (
+                    <button
+                      onClick={async () => {
+                        const r = await refreshWallet(c.id)
+                        if (!r.ok) return toast.error(r.error)
+                        useDemo.setState((s) => ({ connections: s.connections.map((x) => (x.id === c.id ? r.data : x)) }))
+                        toast.success("Balances refreshed from Solana")
+                      }}
+                      className="rounded-lg p-2 text-muted-foreground hover:bg-white/5 hover:text-white"
+                      aria-label="Refresh balances"
+                    >
+                      <RefreshCw className="size-4" />
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       disconnect(c.id)
