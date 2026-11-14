@@ -1,7 +1,6 @@
 "use client"
 
 import { Bot, Lock, Sparkles } from "lucide-react"
-import Link from "next/link"
 import { useMemo } from "react"
 import { TraderAvatar } from "@/components/brand/trader-avatar"
 import { Stagger, StaggerItem } from "@/components/motion/primitives"
@@ -13,6 +12,7 @@ import { ago, pct, price as fmtPrice, usd } from "@/lib/format"
 import { traderById } from "@/lib/mock/traders"
 import { usePrices } from "@/lib/prices"
 import { useDemo, type Position } from "@/lib/store"
+import { useNow } from "@/lib/use-now"
 import { cn } from "@/lib/utils"
 
 export function PageHeader({ title, sub, actions, eyebrow }: { title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; eyebrow?: string }) {
@@ -47,9 +47,9 @@ export function StatTiles({ items, className }: { items: { label: string; value:
 
 export function Panel({ title, action, children, className }: { title?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-2xl border border-white/8 bg-card p-5", className)}>
+    <section className={cn("min-w-0 rounded-2xl border border-white/8 bg-card p-4 sm:p-5", className)}>
       {(title || action) && (
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <h2 className="font-display text-base font-bold text-white">{title}</h2>
           {action}
         </div>
@@ -113,6 +113,7 @@ export function usePortfolio() {
 export function PositionsTable({ rows, empty = "No positions yet." }: { rows: Position[]; empty?: string }) {
   const prices = usePrices((s) => s.prices)
   const close = useDemo((s) => s.closePosition)
+  const now = useNow()
   if (!rows.length) return <p className="py-8 text-center text-sm text-muted-foreground">{empty}</p>
   return (
     <div className="-mx-2 overflow-x-auto">
@@ -143,7 +144,7 @@ export function PositionsTable({ rows, empty = "No positions yet." }: { rows: Po
                         {p.symbol} <SideTag side={p.side} />
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        {p.auto ? "Autopilot" : "Manual"} · {ago((Date.now() - p.openedAt) / 1000)}
+                        {p.auto ? "Autopilot" : "Manual"} · {ago(Math.max(0, now - p.openedAt) / 1000)}
                       </p>
                     </div>
                   </div>

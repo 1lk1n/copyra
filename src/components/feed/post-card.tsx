@@ -13,11 +13,13 @@ import type { Post } from "@/lib/mock/feed"
 import { SIGNALS } from "@/lib/mock/signals"
 import { traderById } from "@/lib/mock/traders"
 import { useDemo } from "@/lib/store"
+import { useNow } from "@/lib/use-now"
 import { cn } from "@/lib/utils"
 
 function Author({ post }: { post: Post }) {
   const user = useDemo((s) => s.user)
-  const when = post.createdAt ? ago((Date.now() - post.createdAt) / 1000) : ago(post.minutesAgo * 60)
+  const now = useNow()
+  const when = post.createdAt ? ago(Math.max(0, now - post.createdAt) / 1000) : ago(post.minutesAgo * 60)
   if (post.author === "copyra")
     return (
       <div className="flex items-center gap-3">

@@ -7,6 +7,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] })
 const sora = Sora({ variable: "--font-sora", subsets: ["latin"], weight: ["400", "600", "700", "800"] })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: { default: "Copyra · Follow the Moves That Matter", template: "%s · Copyra" },
   description:
     "Follow verified traders. Get their crypto and stock signals on Telegram and Gmail, or let Autopilot copy their trades for you.",

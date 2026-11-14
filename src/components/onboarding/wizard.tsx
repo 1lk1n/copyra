@@ -53,6 +53,13 @@ function Confetti() {
   )
 }
 
+/** Shows the flow unless KYC was already done when this step opened (so the success state isn't swapped out). */
+function KycStep({ onDone }: { onDone: () => void }) {
+  const kyc = useDemo((s) => s.kyc)
+  const [wasVerified] = useState(kyc === "verified")
+  return wasVerified ? <p className="text-mint">Identity already verified.</p> : <KycFlow onDone={onDone} />
+}
+
 export function OnboardingWizard() {
   const router = useRouter()
   const params = useSearchParams()
@@ -135,7 +142,7 @@ export function OnboardingWizard() {
 
           {current.id === "kyc" && (
             <div className="rounded-3xl border border-white/8 bg-card/70 p-6 backdrop-blur">
-              {kyc === "verified" ? <p className="text-mint">Identity already verified.</p> : <KycFlow onDone={() => go(1)} />}
+              <KycStep onDone={() => go(1)} />
             </div>
           )}
 

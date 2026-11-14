@@ -57,7 +57,7 @@ export function EquityChart({
   return (
     <div className={className}>
       {showTabs && !controlled && (
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs text-muted-foreground">Return ({PERIODS.find((p) => p.id === period)!.label})</p>
             <p className={cn("font-display text-2xl font-bold tabular-nums", ret >= 0 ? "text-mint" : "text-loss")}>

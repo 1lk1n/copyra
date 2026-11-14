@@ -13,6 +13,7 @@ import { ago, pct, price as fmtPrice } from "@/lib/format"
 import { SIGNALS, type Signal } from "@/lib/mock/signals"
 import { traderById } from "@/lib/mock/traders"
 import { useDemo } from "@/lib/store"
+import { useNow } from "@/lib/use-now"
 import { cn } from "@/lib/utils"
 
 /** Live signals from runtime + the followed traders' open signals. */
@@ -29,7 +30,8 @@ export function SignalRow({ signal }: { signal: Signal }) {
   const live = useSignalLive(signal)
   const executed = useDemo((s) => s.executed.includes(signal.id))
   const auto = useDemo((s) => s.following.find((f) => f.traderId === signal.traderId)?.autopilot)
-  const minutes = signal.createdAt ? (Date.now() - signal.createdAt) / 60000 : signal.minutesAgo
+  const now = useNow()
+  const minutes = signal.createdAt ? Math.max(0, now - signal.createdAt) / 60000 : signal.minutesAgo
   return (
     <div className="flex items-center gap-3 rounded-xl bg-secondary/70 px-3 py-2.5">
       <div className="relative">

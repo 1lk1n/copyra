@@ -266,7 +266,8 @@ export const useDemo = create<DemoState>()(
     {
       name: "copyra-demo-v1",
       skipHydration: true,
-      partialize: ({ hydrated: _h, ...rest }) => rest,
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      partialize: ({ hydrated, ...rest }) => rest,
     },
   ),
 )

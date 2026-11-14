@@ -16,9 +16,11 @@ import { useDemo } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { authorName, priceLabel } from "./courses"
 
+const NONE: number[] = []
+
 export function CourseDetail({ slug }: { slug: string }) {
   const c = courseBySlug(slug)!
-  const done = useDemo((s) => s.courseProgress[slug] ?? [])
+  const done = useDemo((s) => s.courseProgress[slug] ?? NONE)
   const plan = useDemo((s) => s.plan)
   const owned = useDemo((s) => s.ownedCourses.includes(slug))
   const complete = useDemo((s) => s.completeLesson)

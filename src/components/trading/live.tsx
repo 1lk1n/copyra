@@ -24,7 +24,6 @@ export function LivePrice({ symbol, className, prefix = "$" }: { symbol: string;
     if (p === prev.current) return
     const dir = p > prev.current ? "up" : "down"
     prev.current = p
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFlash(dir)
     const t = setTimeout(() => setFlash(null), 600)
     return () => clearTimeout(t)
