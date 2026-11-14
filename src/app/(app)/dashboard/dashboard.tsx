@@ -72,7 +72,7 @@ export function Dashboard() {
       />
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <Panel title="Performance of the traders you follow" action={<span className="text-[11px] text-muted-foreground">Allocation-weighted</span>}>
+        <Panel title="Performance of the traders you follow" action={<span className="text-[11px] text-muted-foreground">Allocation-weighted · <span className="text-warn">sample track records</span></span>}>
           <EquityChart equity={equity} height={240} />
         </Panel>
         <Panel
