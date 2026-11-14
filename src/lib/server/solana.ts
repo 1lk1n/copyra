@@ -4,7 +4,7 @@ import { createPublicKey, verify } from "node:crypto"
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
 export function base58Decode(s: string): Uint8Array {
-  const bytes: number[] = [0]
+  const bytes: number[] = []
   for (const ch of s) {
     const v = ALPHABET.indexOf(ch)
     if (v < 0) throw new Error("Invalid wallet address")

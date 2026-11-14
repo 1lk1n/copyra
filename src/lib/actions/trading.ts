@@ -7,6 +7,7 @@ import { COINS, livePrice } from "@/lib/server/market"
 import { settlePositions } from "@/lib/server/settle"
 import { draftSignal, roundP } from "@/lib/server/signal-gen"
 import { requireUser, run } from "@/lib/supabase/server"
+import { copySize, entryBlocked, levelsFor } from "@/lib/trading-rules"
 
 const DEMO_SELLERS = ["t1", "t3", "t5", "t8", "t10"]
 const fmt = (p: number) => `$${p >= 1000 ? p.toLocaleString("en-US", { maximumFractionDigits: 2 }) : p >= 1 ? p.toFixed(2) : p.toFixed(4)}`
@@ -41,15 +42,12 @@ export async function publishSignal(input: { symbol: string; side: "long" | "sho
     const slPct = Math.min(0.15, Math.max(0.002, input.slPct))
     const rr = Math.min(6, Math.max(0.2, input.rr))
     const entry = roundP(await livePrice(input.symbol))
-    const dir = input.side === "long" ? 1 : -1
     const row = {
       trader_id: trader.id,
       symbol: input.symbol,
       side: input.side,
       entry,
-      sl: roundP(entry * (1 - dir * slPct)),
-      tp1: roundP(entry * (1 + dir * slPct * rr)),
-      tp2: roundP(entry * (1 + dir * slPct * rr * 1.8)),
+      ...levelsFor(entry, input.side, slPct, rr),
       timeframe: ["1H", "4H", "1D"].includes(input.timeframe) ? input.timeframe : "4H",
       note: input.note.trim().slice(0, 600),
       copilot: `Risk is capped at ${(slPct * 100).toFixed(1)}% below entry and the first target pays ${rr.toFixed(1)}× that risk. Entry was taken at the live market price when the signal was published.`,
@@ -130,13 +128,10 @@ export async function executeSignal(signalId: string) {
     const conn = (conns ?? []).find((c) => PLATFORMS.find((x) => x.id === c.platform)?.market === "crypto")
     if (!conn) throw new Error("Connect a crypto account with trading enabled first (Phantom works).")
     const price = roundP(await livePrice(s.symbol))
-    const long = s.side === "long"
-    if (long ? price >= +s.tp1 : price <= +s.tp1) throw new Error("This signal already reached its target.")
-    if (long ? price <= +s.sl : price >= +s.sl) throw new Error("This signal already hit its stop.")
-    const rg = (p?.risk_guard ?? {}) as { dailyCap?: number; volSizing?: boolean }
-    let size = Math.round(Number(f?.allocation ?? 1000) * 0.25)
-    if (p?.plan === "pro" && rg.volSizing) size = Math.round(size * 0.85)
-    size = Math.max(1, Math.min(size, rg.dailyCap ?? 500))
+    const blocked = entryBlocked(s.side, price, +s.tp1, +s.sl)
+    if (blocked === "target") throw new Error("This signal already reached its target.")
+    if (blocked === "stop") throw new Error("This signal already hit its stop.")
+    const size = copySize(Number(f?.allocation ?? 1000), p?.plan, (p?.risk_guard ?? {}) as { dailyCap?: number; volSizing?: boolean })
     const { data: pos, error } = await sb
       .from("positions")
       .insert({ user_id: uid, signal_id: s.id, trader_id: s.trader_id, symbol: s.symbol, side: s.side, entry: price, size, tp: s.tp1, sl: s.sl, platform: conn.platform, auto: false })

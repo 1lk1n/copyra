@@ -6,14 +6,13 @@ import { refreshAll } from "./db/sync"
 import type { Signal } from "./mock/signals"
 import { traderById } from "./mock/traders"
 import { useDemo } from "./store"
+import { copySize } from "./trading-rules"
 
 /** Size a copied trade from the follower's allocation and Pro Risk Guard settings (mirrors the server). */
 export function sizeFor(traderId: string) {
   const s = useDemo.getState()
   const f = s.following.find((x) => x.traderId === traderId)
-  let size = Math.round((f?.allocation ?? 1000) * 0.25)
-  if (s.plan === "pro" && s.riskGuard.volSizing) size = Math.round(size * 0.85)
-  return Math.min(size, s.riskGuard.dailyCap)
+  return copySize(f?.allocation ?? 1000, s.plan, s.riskGuard)
 }
 
 /** Copy a signal by hand: a paper trade at the live price, stored in the database. */

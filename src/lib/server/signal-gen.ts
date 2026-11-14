@@ -22,8 +22,10 @@ const MULT: Record<Style, [number, number, number]> = {
   scalp: [0.1, 0.25, 0.35],
 }
 
+import { roundP } from "../trading-rules"
+export { roundP }
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
-export const roundP = (p: number) => Number(p.toPrecision(p >= 1000 ? 7 : 6))
 const pctS = (v: number) => `${(v * 100).toFixed(2)}%`
 const money = (p: number) => `$${p >= 1000 ? p.toLocaleString("en-US", { maximumFractionDigits: 0 }) : p >= 1 ? p.toFixed(2) : p.toFixed(4)}`
 

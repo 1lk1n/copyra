@@ -94,6 +94,7 @@ npx supabase@latest link --project-ref <your-project-ref>
 npx supabase@latest db query --remote -f supabase/migrations/20261114200000_init.sql
 npx supabase@latest db query --remote -f supabase/migrations/20261114200100_seed.sql
 npx supabase@latest db query --remote -f supabase/migrations/20261114200200_register.sql
+npx supabase@latest db query --remote -f supabase/migrations/20261115000000_delete_account.sql
 ```
 
 ### Fresh demo signals
@@ -104,6 +105,24 @@ npm run seed -- --signals 5   # a specific number
 ```
 
 Signals are generated from the live market: trend (20 and 50-hour averages), RSI and the last 24 hours' range. Targets sit closer than stops, so they hit more often, but each win is smaller than each possible loss. Outcomes are never written by hand.
+
+## Tests
+
+| Command | What it covers | Touches the database? |
+|---|---|---|
+| `npm test` | **Unit tests (Vitest, under 1 s):** sizing, the entry guard and P&L maths; target and stop detection on candles; signal outcomes in `/api/signals`; settling positions; generated signal levels and notes; wallet address and signature checks; row mappers; the seller registry | No |
+| `npm run test:db` | **Database tests (Vitest)** against Supabase: sign-up rules, row-level security, the copy engine (who gets copied, sizing on each plan, the daily cap, the activity log order, delivery counts), closing and freezing positions, the trade feed, seller stats, account deletion | Yes, with throwaway accounts that delete themselves |
+| `npm run test:e2e` | **Browser smoke tests (Playwright):** APIs, public pages at phone width with no console errors, login and session, demo accounts, simulation labels. Read-only, so safe on the live site | Reads only |
+| `npm run test:e2e:full` | Smoke tests plus the full flow in a real browser: a seller publishes, the follower receives the signal live and Autopilot copies it, closing at market, Phantom connect with a test wallet that signs with a real key, sign-up | Yes, with throwaway accounts that delete themselves |
+| `npm run test:all` | All of the above | |
+
+The browser tests use your installed Google Chrome. Against localhost they start `npm run start` if no server is running, so run `npm run build` first. To check the live site:
+
+```bash
+BASE_URL=https://copyra-six.vercel.app npm run test:e2e
+```
+
+The database and full browser tests never use the shared demo accounts or the demo sellers, so they don't change what the demo shows.
 
 ## Project structure
 
@@ -119,6 +138,9 @@ src/lib/db              row mappers, client sync (realtime + polling), trade fee
 src/lib/store.ts        client state (zustand), loaded from and saved to the database
 supabase/migrations     schema, row-level security, triggers, seed, sign-up function
 scripts/seed.ts         market-based demo signals
+tests/unit              Vitest unit tests (no network)
+tests/db                Vitest database tests (throwaway accounts)
+tests/e2e               Playwright browser tests
 ```
 
 ## Disclaimer

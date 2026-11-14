@@ -7,7 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "seed": "NODE_OPTIONS=--experimental-websocket tsx --env-file=.env.local scripts/seed.ts"
+    "seed": "NODE_OPTIONS=--experimental-websocket tsx --env-file=.env.local scripts/seed.ts",
+    "test": "vitest run tests/unit",
+    "test:db": "NODE_OPTIONS=--experimental-websocket vitest run tests/db",
+    "test:e2e": "NODE_OPTIONS=--experimental-websocket playwright test tests/e2e/smoke.spec.ts",
+    "test:e2e:full": "NODE_OPTIONS=--experimental-websocket E2E_WRITE=1 playwright test",
+    "test:all": "npm test && npm run test:db && npm run test:e2e:full"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -31,6 +36,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -39,6 +45,7 @@
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }
