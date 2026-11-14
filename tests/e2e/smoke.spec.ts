@@ -102,7 +102,7 @@ test.describe("accounts", () => {
     const errors = watchErrors(page)
     await login(page, "sam@copyra.demo", "copyra-demo-2026")
     await expect(page).toHaveURL(/\/dashboard/)
-    await expect(page.getByText("Good to see you, Sam")).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Good to see you, Sam" })).toBeVisible()
     await expect(page.getByText("Live crypto prices · paper trading")).toBeVisible()
 
     await page.goto("/signals")
@@ -120,7 +120,7 @@ test.describe("accounts", () => {
   test("the demo seller can log in to the Studio", async ({ page }) => {
     await login(page, "alex@copyra.demo", "copyra-demo-2026")
     await expect(page).toHaveURL(/\/studio/)
-    await expect(page.getByText("Welcome back, Alex")).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Welcome back, Alex" })).toBeVisible()
     await expect(page.getByText("Live on Copyra")).toBeVisible()
   })
 })
