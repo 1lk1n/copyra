@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/copyra-banner.png" alt="Copyra: Follow the Moves That Matter" width="720" />
+</p>
+
 # Copyra
 
 **Follow the moves that matter.** Copyra is a subscription marketplace where people follow verified traders: they get crypto and stock signals in real time, act on them in one tap, or let Autopilot copy the trades within their own limits. Traders sell signals and courses and earn from a proven record.
