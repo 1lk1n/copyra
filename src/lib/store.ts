@@ -80,6 +80,7 @@ interface DemoState {
   saves: Record<string, boolean>
   votes: Record<string, number>
   courseProgress: Record<string, number[]>
+  ownedCourses: string[]
   xp: number
   txns: Txn[]
   riskGuard: RiskGuard
@@ -112,6 +113,7 @@ interface DemoState {
   toggleSave: (id: string) => void
   vote: (postId: string, option: number) => void
   completeLesson: (course: string, lesson: number, xp: number) => void
+  buyCourse: (slug: string) => void
   addXp: (n: number) => void
   setRiskGuard: (r: Partial<RiskGuard>) => void
   setTraderVerified: () => void
@@ -140,6 +142,7 @@ const initial = {
   saves: {},
   votes: {},
   courseProgress: {},
+  ownedCourses: [] as string[],
   xp: 0,
   txns: [],
   riskGuard: { dailyCap: 500, pauseOnDrawdown: 0.12, trailing: true, volSizing: true },
@@ -254,6 +257,7 @@ export const useDemo = create<DemoState>()(
           if (done.includes(lesson)) return s
           return { courseProgress: { ...s.courseProgress, [course]: [...done, lesson] }, xp: s.xp + xp }
         }),
+      buyCourse: (slug) => set((s) => ({ ownedCourses: [...s.ownedCourses, slug] })),
       addXp: (n) => set((s) => ({ xp: s.xp + n })),
       setRiskGuard: (r) => set((s) => ({ riskGuard: { ...s.riskGuard, ...r } })),
       setTraderVerified: () => set({ traderVerified: true }),
