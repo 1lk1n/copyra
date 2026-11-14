@@ -1,0 +1,20 @@
+We are making a platform for ordinary people to buy crypto/stock signals and automated trades from expert traders who sell their knowledge on the platform. Both are subscription based.
+
+For now we are only making the frontend/demo for the pitch, for stack use Next.js and tailwind, smooth animations on scroll and page transitions.
+
+Website consists of Login/Register pages with KYC, followed by a way for users to deposit money or connect existing platforms (for Crypto and Stocks, all popular ones), it has two purpose, for buyers to automate or manually execute trades. For sellers to proof that they are indeed successful in their domain.
+
+Landing page that showcases the main features, easily understandable by both sellers and buyers, explaining the profits for both.
+
+A leaderboard that showcases the most profitable signal sellers and in an anonymous way how much their clients made, you can also add an real time last transactions shower on landing.
+
+It has 3 subscription tiers, base which just sells signals and can alert the customer on telegram or by gmail, mid which does everything in base + automated trading so user does not has to sit in front of the monitor, pro plan you decide what it does. Make sure to highlight the benefits of each plan. For now just one plan for sellers.
+
+Extras such as video courses, by us or signal sellers, and feed where users and sellers can interact, and also we can make official announcements, kinda like Binance feed. 
+
+I added the styling cues in the pdf and the image file in the project
+
+And for the backend tell me what can we add in this version, I know this takes time but maybe there are some things we can add for the pitch version to strenghten our hand
+
+Make the planning only using the more effort version of model, then stop and wait for me to change to a lower version since we are on pro plan, in a hackaton and cant afford to wait for session to reset.
+
