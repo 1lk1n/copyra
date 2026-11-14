@@ -73,9 +73,8 @@ export function SignalToast({ id, signal, channel, auto, pro }: { id: string | n
             variant="mint"
             className="w-full"
             onClick={() => {
-              const size = executeSignal(signal, false)
               toast.dismiss(id)
-              toast.success(`Executed ${signal.side} ${signal.symbol}`, { description: `$${size} on your connected account` })
+              void executeSignal(signal)
             }}
           >
             Execute in one tap

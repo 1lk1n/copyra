@@ -8,6 +8,7 @@ import { assetBySymbol } from "@/lib/mock/assets"
 import { entryOf, pnlOf, targetsOf, type Signal } from "@/lib/mock/signals"
 import { traderById } from "@/lib/mock/traders"
 import { usePrices } from "@/lib/prices"
+import { useNow } from "@/lib/use-now"
 import { cn } from "@/lib/utils"
 import { SideTag } from "./bits"
 import { AssetBadge, LivePrice } from "./live"
@@ -43,7 +44,9 @@ export function SignalCard({
   // where the price sits between stop (0) and target 1 (1)
   const span = Math.abs(live.tp1 - live.sl)
   const progress = Math.min(1, Math.max(0, Math.abs(live.price - live.sl) / span))
-  const minutes = s.createdAt ? 0 : s.minutesAgo
+  const now = useNow()
+  const minutes = s.createdAt ? (now ? Math.max(0, now - s.createdAt) / 60000 : 0) : s.minutesAgo
+  const outcome = s.outcome === "target" ? "Target hit" : s.outcome === "stop" ? "Stop hit" : s.outcome === "expired" ? "Expired" : "closed"
 
   return (
     <div className={cn("relative overflow-hidden rounded-2xl border border-white/8 bg-card p-4", className)}>
@@ -54,7 +57,7 @@ export function SignalCard({
             {trader.name}
           </Link>
           <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
-            <Clock className="size-3" /> {s.status === "active" ? ago(minutes * 60) : "closed"}
+            <Clock className="size-3" /> {s.status === "active" ? ago(minutes * 60) : outcome}
           </span>
         </div>
       )}

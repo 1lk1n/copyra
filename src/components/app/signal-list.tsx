@@ -10,19 +10,19 @@ import { useSignalLive } from "@/components/trading/signal-card"
 import { Button } from "@/components/ui/button"
 import { executeSignal } from "@/lib/engine"
 import { ago, pct, price as fmtPrice } from "@/lib/format"
-import { SIGNALS, type Signal } from "@/lib/mock/signals"
+import type { Signal } from "@/lib/mock/signals"
 import { traderById } from "@/lib/mock/traders"
 import { useDemo } from "@/lib/store"
 import { useNow } from "@/lib/use-now"
 import { cn } from "@/lib/utils"
 
-/** Live signals from runtime + the followed traders' open signals. */
-export function useFeedSignals() {
-  const live = useDemo((s) => s.liveSignals)
+/** Active signals stored in the database from the traders you follow (everyone's, if you follow nobody yet). */
+export function useFeedSignals(status: Signal["status"] = "active") {
+  const signals = useDemo((s) => s.signals)
   const following = useDemo((s) => s.following)
   const ids = new Set(following.map((f) => f.traderId))
-  const base = SIGNALS.filter((s) => s.status === "active" && (ids.size === 0 || ids.has(s.traderId)))
-  return [...live, ...base]
+  const mine = signals.filter((s) => s.status === status && ids.has(s.traderId))
+  return mine.length || ids.size ? mine : signals.filter((s) => s.status === status)
 }
 
 export function SignalRow({ signal }: { signal: Signal }) {
@@ -41,7 +41,7 @@ export function SignalRow({ signal }: { signal: Signal }) {
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
           {signal.symbol} <SideTag side={signal.side} />
-          {signal.createdAt && <span className="rounded bg-mint/15 px-1 text-[9px] font-bold text-mint">NEW</span>}
+          {signal.createdAt && now - signal.createdAt < 600_000 && <span className="rounded bg-mint/15 px-1 text-[9px] font-bold text-mint">NEW</span>}
         </p>
         <p className="truncate text-[11px] text-muted-foreground">
           {t.name} · entry {fmtPrice(live.entry)} · {ago(minutes * 60)}
@@ -57,10 +57,7 @@ export function SignalRow({ signal }: { signal: Signal }) {
           size="sm"
           variant={auto ? "outline" : "mint"}
           className="w-20"
-          onClick={() => {
-            const size = executeSignal(signal, false)
-            toast.success(`Executed ${signal.side} ${signal.symbol}`, { description: `$${size} on your connected account` })
-          }}
+          onClick={() => void executeSignal(signal)}
         >
           {auto ? <Bot /> : null}
           {auto ? "Copy" : "Execute"}

@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { toast } from "sonner"
+import { enterDemo, signIn, signUp } from "@/lib/db/sync"
+import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/demo-accounts"
 import { traderBySlug } from "@/lib/mock/traders"
 import { useDemo, type Role } from "@/lib/store"
 import { cn } from "@/lib/utils"
@@ -34,33 +37,38 @@ function Password({ value, onChange }: { value: string; onChange: (v: string) =>
   )
 }
 
+const homeFor = () => {
+  const s = useDemo.getState()
+  return !s.onboarded ? "/onboarding" : s.user?.role === "trader" ? "/studio" : "/dashboard"
+}
+
 function DemoShortcuts() {
   const router = useRouter()
-  const enterDemo = useDemo((s) => s.enterDemo)
+  const [busy, setBusy] = useState<Role | null>(null)
+  const go = async (role: Role) => {
+    setBusy(role)
+    try {
+      await enterDemo(role)
+      router.push(role === "trader" ? "/studio" : "/dashboard")
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not sign in")
+      setBusy(null)
+    }
+  }
   return (
     <div className="rounded-2xl border border-dashed border-brand/40 bg-brand/[0.06] p-4">
       <p className="flex items-center gap-2 text-sm font-semibold text-white">
-        <Sparkles className="size-4 text-brand-light" /> Pitch shortcut
+        <Sparkles className="size-4 text-brand-light" /> Shared demo accounts
       </p>
-      <p className="mt-1 text-xs text-muted-foreground">Skip sign-up with a fully set-up demo account.</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Real accounts anyone can use: {DEMO_ACCOUNTS.follower.name} follows live sellers, {DEMO_ACCOUNTS.trader.name} publishes signals. Password: <span className="font-mono text-white/80">{DEMO_PASSWORD}</span>
+      </p>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button
-          variant="outline"
-          onClick={() => {
-            enterDemo("follower")
-            router.push("/dashboard")
-          }}
-        >
-          <Bot /> As follower
+        <Button variant="outline" disabled={!!busy} onClick={() => go("follower")}>
+          <Bot /> {busy === "follower" ? "Signing in…" : "As follower"}
         </Button>
-        <Button
-          variant="outline"
-          onClick={() => {
-            enterDemo("trader")
-            router.push("/studio")
-          }}
-        >
-          <Megaphone /> As trader
+        <Button variant="outline" disabled={!!busy} onClick={() => go("trader")}>
+          <Megaphone /> {busy === "trader" ? "Signing in…" : "As trader"}
         </Button>
       </div>
     </div>
@@ -69,25 +77,21 @@ function DemoShortcuts() {
 
 export function LoginForm() {
   const router = useRouter()
-  const user = useDemo((s) => s.user)
-  const onboarded = useDemo((s) => s.onboarded)
-  const register = useDemo((s) => s.register)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!email || !password) return toast.error("Enter your email and password.")
     setLoading(true)
-    setTimeout(() => {
-      if (user && (!email || user.email === email)) {
-        router.push(onboarded ? (user.role === "trader" ? "/studio" : "/dashboard") : "/onboarding")
-        return
-      }
-      const name = (email.split("@")[0] || "New user").replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-      register({ name, email: email || "you@copyra.demo", role: "follower" })
-      router.push("/onboarding")
-    }, 700)
+    try {
+      await signIn(email, password)
+      router.push(homeFor())
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not log in")
+      setLoading(false)
+    }
   }
 
   return (
@@ -102,9 +106,9 @@ export function LoginForm() {
           <Password value={password} onChange={setPassword} />
         </Field>
         <div className="flex justify-end">
-          <Link href="#" className="text-xs text-brand-light hover:text-white">
+          <button type="button" onClick={() => toast.info("Password reset is not available in the demo version.")} className="text-xs text-brand-light hover:text-white">
             Forgot password?
-          </Link>
+          </button>
         </div>
         <Button type="submit" size="lg" className="w-full" disabled={loading}>
           {loading ? "Logging in…" : "Log in"} <ArrowRight />
@@ -127,7 +131,6 @@ export function LoginForm() {
 export function RegisterForm() {
   const router = useRouter()
   const params = useSearchParams()
-  const register = useDemo((s) => s.register)
   const follow = useDemo((s) => s.follow)
   const [role, setRole] = useState<Role>(params.get("role") === "trader" ? "trader" : "follower")
   const [name, setName] = useState("")
@@ -136,19 +139,25 @@ export function RegisterForm() {
   const [agree, setAgree] = useState(true)
   const [loading, setLoading] = useState(false)
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!email) return toast.error("Enter your email.")
+    if (password.length < 6) return toast.error("Password must be at least 6 characters.")
     setLoading(true)
-    setTimeout(() => {
-      register({ name: name || (role === "trader" ? "New Trader" : "New Follower"), email: email || "you@copyra.demo", role })
+    try {
+      await signUp(name || (role === "trader" ? "New Trader" : "New Follower"), email, password, role)
       const followSlug = params.get("follow")
       if (followSlug) {
         const t = traderBySlug(followSlug)
         if (t) follow(t.id)
       }
+      toast.success("Account created", { description: "$10,000 in demo funds added for paper trading." })
       const plan = params.get("plan")
       router.push(plan ? `/onboarding?plan=${plan}` : "/onboarding")
-    }, 700)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not create the account")
+      setLoading(false)
+    }
   }
 
   return (

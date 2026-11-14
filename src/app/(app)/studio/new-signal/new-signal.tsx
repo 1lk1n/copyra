@@ -16,17 +16,21 @@ import { Textarea } from "@/components/ui/textarea"
 import { int, pct, price as fmtPrice } from "@/lib/format"
 import { ASSETS, type Market } from "@/lib/mock/assets"
 import type { Signal } from "@/lib/mock/signals"
-import { TRADERS } from "@/lib/mock/traders"
+import { toast } from "sonner"
+import { DemoNote } from "@/components/app/demo-note"
+import { publishSignal } from "@/lib/actions/trading"
+import { refreshAll } from "@/lib/db/sync"
+import { traderById } from "@/lib/mock/traders"
 import { usePrices } from "@/lib/prices"
 import { useDemo } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
-const ME = TRADERS[0]
-
 export function NewSignal() {
   const prices = usePrices((s) => s.prices)
   const publish = useDemo((s) => s.publishSignal)
-  const addPost = useDemo((s) => s.addPost)
+  const traderId = useDemo((s) => s.traderId)
+  const ME = traderById(traderId ?? "t1")
+  const [result, setResult] = useState<{ delivered: number; copied: number; telegram: boolean; entry: number } | null>(null)
   const [market, setMarket] = useState<Market>("crypto")
   const [symbol, setSymbol] = useState("BTC")
   const [side, setSide] = useState<"long" | "short">("long")
@@ -59,16 +63,23 @@ export function NewSignal() {
       note,
       copilot: `The trader is entering with a ${pct(sl)} stop and a ${rr.toFixed(1)}× first target. Risk Guard sizes your copy to your daily cap.`,
     }),
-    [symbol, market, side, entry, sl, rr, timeframe, note],
+    [ME.id, symbol, market, side, entry, sl, rr, timeframe, note],
   )
 
-  const followers = ME.followers
-  const send = () => {
-    const sig: Signal = { ...draft, id: `pub-${Date.now()}`, createdAt: Date.now() }
-    publish(sig)
-    if (toFeed) addPost({ id: `post-${sig.id}`, author: ME.id, kind: "signal", signalId: sig.id, text: note, minutesAgo: 0, likes: 0, comments: 0, reposts: 0, createdAt: Date.now(), tags: [symbol] })
+  const send = async () => {
     setStage("sending")
-    setTimeout(() => setStage("sent"), 2600)
+    const started = Date.now()
+    const r = await publishSignal({ symbol, side, slPct: sl, rr, timeframe, note, toFeed })
+    if (!r.ok) {
+      toast.error(r.error)
+      setStage("edit")
+      return
+    }
+    publish(r.data.signal)
+    setResult({ delivered: r.data.delivered, copied: r.data.copied, telegram: r.data.telegram, entry: r.data.signal.entry ?? entry })
+    refreshAll()
+    // keep the delivery animation on screen for a moment
+    setTimeout(() => setStage("sent"), Math.max(0, 1600 - (Date.now() - started)))
   }
 
   return (
@@ -76,7 +87,7 @@ export function NewSignal() {
       <Link href="/studio" transitionTypes={["nav-back"]} className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-white">
         <ArrowLeft className="size-4" /> Studio
       </Link>
-      <PageHeader title="New signal" sub={`Goes to ${int(followers)} followers on Telegram, Gmail and Autopilot the moment you publish.`} />
+      <PageHeader title="New signal" sub="Saved at the live market price and delivered to everyone who follows you on Copyra the moment you publish." />
 
       <AnimatePresence mode="wait">
         {stage === "edit" ? (
@@ -88,13 +99,15 @@ export function NewSignal() {
                   {(["crypto", "stocks"] as const).map((m) => (
                     <button
                       key={m}
+                      disabled={m === "stocks"}
+                      title={m === "stocks" ? "Stocks are not available in the demo version" : undefined}
                       onClick={() => {
                         setMarket(m)
                         setSymbol(ASSETS.find((a) => a.market === m)!.symbol)
                       }}
                       className={cn("rounded-lg px-4 py-1.5 text-sm font-semibold", market === m ? "bg-white/10 text-white" : "text-muted-foreground")}
                     >
-                      {m === "crypto" ? "Crypto" : "Stocks"}
+                      {m === "crypto" ? "Crypto" : "Stocks (not in demo)"}
                     </button>
                   ))}
                 </div>
@@ -148,7 +161,7 @@ export function NewSignal() {
               </div>
               <div className="rounded-xl bg-secondary/70 p-4">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Entry (market)</span>
+                  <span className="text-muted-foreground">Entry (live market price)</span>
                   <span className="font-semibold text-white tabular-nums">{fmtPrice(entry)}</span>
                 </div>
                 <div className="mt-4">
@@ -192,8 +205,9 @@ export function NewSignal() {
                   <p className="mt-1 text-muted-foreground">Autopilot</p>
                 </div>
               </div>
+              <DemoNote>Followers get the alert in the app and Autopilot copies it as a paper trade. Telegram and Gmail delivery is not available in the demo version.</DemoNote>
               <Button size="lg" variant="hero" className="w-full" onClick={send}>
-                <Rocket /> Publish to {int(followers)} followers
+                <Rocket /> Publish signal
               </Button>
               <p className="text-center text-[11px] text-muted-foreground">Signals can’t be edited after publishing. Your record stays honest.</p>
             </div>
@@ -214,20 +228,20 @@ export function NewSignal() {
             </div>
             <h2 className="mt-6 text-2xl font-bold text-white">{stage === "sent" ? "Signal delivered" : "Delivering your signal…"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {symbol} {side.toUpperCase()} at {fmtPrice(entry)}
+              {symbol} {side.toUpperCase()} at {fmtPrice(result?.entry ?? entry)}
             </p>
             <div className="mt-6 grid grid-cols-2 gap-3 text-left">
               {[
-                { icon: Users, label: "Followers reached", value: followers },
-                { icon: Send, label: "Telegram", value: Math.round(followers * 0.64) },
-                { icon: Mail, label: "Gmail", value: Math.round(followers * 0.45) },
-                { icon: Bot, label: "Auto-copied", value: Math.round(followers * 0.21) },
+                { icon: Users, label: "Followers reached (in-app)", value: result?.delivered ?? 0 },
+                { icon: Bot, label: "Auto-copied (paper)", value: result?.copied ?? 0 },
+                { icon: Send, label: result?.telegram ? "Telegram channel" : "Telegram (not in demo)", value: result?.telegram ? 1 : 0 },
+                { icon: Mail, label: "Gmail (not in demo)", value: 0 },
               ].map((s) => (
                 <div key={s.label} className="rounded-xl bg-secondary/80 p-3">
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <s.icon className="size-3.5" /> {s.label}
                   </p>
-                  <AnimatedNumber value={stage === "sent" ? s.value : Math.round(s.value * 0.4)} format={(n) => int(n)} className="font-display text-xl font-bold text-white" />
+                  <AnimatedNumber value={stage === "sent" ? s.value : 0} format={(n) => int(n)} className="font-display text-xl font-bold text-white" />
                 </div>
               ))}
             </div>

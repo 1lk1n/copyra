@@ -164,7 +164,7 @@ export function PositionsTable({ rows, empty = "No positions yet." }: { rows: Po
                 </td>
                 <td className="px-2 py-3 text-right">
                   {p.status === "open" && (
-                    <Button size="sm" variant="outline" onClick={() => close(p.id, prices[p.symbol])}>
+                    <Button size="sm" variant="outline" onClick={() => void close(p.id)}>
                       Close
                     </Button>
                   )}

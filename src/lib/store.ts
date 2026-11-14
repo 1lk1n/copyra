@@ -1,11 +1,14 @@
 "use client"
 
+import { toast } from "sonner"
 import { create } from "zustand"
-import { persist } from "zustand/middleware"
+import { resetMyData } from "./actions/account"
+import { addTxn, createPost, react, removeConnection, removeFollow, saveConnection, saveCourse, saveFollow } from "./actions/social"
+import { closePosition as closePositionAction } from "./actions/trading"
 import type { PlanId } from "./config"
-import { usePrices } from "./prices"
 import type { Post } from "./mock/feed"
 import type { Signal, Side } from "./mock/signals"
+import { supabase } from "./supabase/client"
 
 export type Role = "follower" | "trader"
 
@@ -17,10 +20,13 @@ export interface User {
 
 export interface Connection {
   id: string
-  mode: "oauth" | "api"
+  mode: "oauth" | "api" | "wallet"
   canTrade: boolean
   balance: number
   connectedAt: number
+  address?: string
+  simulated?: boolean
+  meta?: { sol?: number; usdc?: number; txCount?: number; firstTx?: number | null; solPrice?: number }
 }
 
 export interface Follow {
@@ -31,6 +37,7 @@ export interface Follow {
 
 export interface Position {
   id: string
+  signalId?: string
   traderId: string
   symbol: string
   side: Side
@@ -45,7 +52,7 @@ export interface Position {
   tp?: number
   sl?: number
   platform?: string
-  exitReason?: "target" | "stop" | "manual"
+  exitReason?: "target" | "stop" | "manual" | "expired"
 }
 
 export interface LogEntry {
@@ -74,6 +81,9 @@ export interface RiskGuard {
 
 interface DemoState {
   hydrated: boolean
+  uid: string | null
+  isDemo: boolean
+  traderId: string | null
   user: User | null
   kyc: "none" | "verified"
   onboarded: boolean
@@ -85,9 +95,11 @@ interface DemoState {
   following: Follow[]
   alerts: { telegram: boolean; email: boolean; telegramHandle: string }
   positions: Position[]
-  liveSignals: Signal[]
-  executed: string[] // signal ids already acted on
-  publishedSignals: Signal[]
+  /** Signals stored in the database (latest 100, with real outcomes). */
+  signals: Signal[]
+  liveSignals: Signal[] // active signals (derived)
+  executed: string[] // signal ids already copied (derived)
+  publishedSignals: Signal[] // my own signals as a seller (derived)
   posts: Post[]
   likes: Record<string, boolean>
   saves: Record<string, boolean>
@@ -101,10 +113,13 @@ interface DemoState {
   autoLog: LogEntry[]
 
   setHydrated: () => void
+  load: (s: Partial<DemoState>) => void
+  setSignals: (s: Signal[]) => void
+  setPositions: (p: Position[]) => void
+  upsertPosition: (p: Position) => void
   register: (u: User) => void
   login: (u: User) => void
-  enterDemo: (role: Role) => void
-  logout: () => void
+  logout: () => Promise<void>
   setRole: (role: Role) => void
   verifyKyc: () => void
   connect: (c: Omit<Connection, "connectedAt">) => void
@@ -118,10 +133,9 @@ interface DemoState {
   setAutopilot: (traderId: string, on: boolean) => void
   setAllocation: (traderId: string, amount: number) => void
   setAlerts: (a: Partial<DemoState["alerts"]>) => void
-  openPosition: (p: Omit<Position, "id" | "openedAt" | "status">, signalId?: string) => void
-  closePosition: (id: string, exit: number, reason?: Position["exitReason"]) => void
+  closePosition: (id: string) => Promise<void>
   log: (e: Omit<LogEntry, "id" | "at">) => void
-  receiveSignal: (s: Signal) => void
+  addLog: (e: LogEntry[]) => void
   publishSignal: (s: Signal) => void
   addPost: (p: Post) => void
   toggleLike: (id: string) => void
@@ -132,12 +146,15 @@ interface DemoState {
   addXp: (n: number) => void
   setRiskGuard: (r: Partial<RiskGuard>) => void
   setTraderVerified: () => void
-  reset: () => void
+  reset: () => Promise<void>
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 
 const initial = {
+  uid: null,
+  isDemo: false,
+  traderId: null,
   user: null,
   kyc: "none" as const,
   onboarded: false,
@@ -148,10 +165,8 @@ const initial = {
   connections: [],
   following: [],
   alerts: { telegram: false, email: false, telegramHandle: "" },
-  positions: [],
-  liveSignals: [],
-  executed: [],
-  publishedSignals: [],
+  positions: [] as Position[],
+  executed: [] as string[],
   posts: [],
   likes: {},
   saves: {},
@@ -165,135 +180,154 @@ const initial = {
   autoLog: [] as LogEntry[],
 }
 
-const DEMO_PERSONA = {
-  follower: { name: "Sam Rivera", email: "sam@copyra.demo", role: "follower" as const },
-  trader: { name: "Alex Trades", email: "alex@copyra.demo", role: "trader" as const },
+type Res = { ok: true } | { ok: false; error: string }
+
+/** Run a server write in the background; on failure tell the user and resync from the database. */
+export function bg(p: Promise<Res>) {
+  p.then((r) => {
+    if (!r.ok) {
+      toast.error(r.error)
+      window.dispatchEvent(new Event("copyra:resync"))
+    }
+  }).catch(() => {
+    toast.error("Connection problem. Your last change may not be saved.")
+    window.dispatchEvent(new Event("copyra:resync"))
+  })
 }
 
-export const useDemo = create<DemoState>()(
-  persist(
-    (set, get) => ({
-      hydrated: false,
-      ...initial,
+const allocTimers: Record<string, ReturnType<typeof setTimeout>> = {}
 
-      setHydrated: () => set({ hydrated: true }),
-      register: (user) => set({ ...initial, user, xp: 0 }),
-      login: (user) => set({ user }),
-      enterDemo: (role) => {
-        const now = Date.now()
-        const ref = usePrices.getState().prices
-        set({
-          ...initial,
-          user: DEMO_PERSONA[role],
-          kyc: "verified",
-          onboarded: true,
-          plan: "auto",
-          creatorPlan: role === "trader",
-          traderVerified: role === "trader",
-          balance: 2500,
-          connections: [
-            { id: "binance", mode: "api", canTrade: true, balance: 8420, connectedAt: now },
-            { id: "alpaca", mode: "api", canTrade: true, balance: 5150, connectedAt: now },
-          ],
-          following: [
-            { traderId: "t1", autopilot: true, allocation: 1500 },
-            { traderId: "t2", autopilot: true, allocation: 1000 },
-            { traderId: "t5", autopilot: false, allocation: 800 },
-          ],
-          alerts: { telegram: true, email: true, telegramHandle: "@sam_trades" },
-          positions: [
-            { id: uid(), traderId: "t1", symbol: "BTC", side: "long", entry: ref.BTC * 0.986, size: 600, auto: true, openedAt: now - 3600e3 * 5, status: "open", tp: ref.BTC * 1.012, sl: ref.BTC * 0.965, platform: "binance" },
-            { id: uid(), traderId: "t2", symbol: "NVDA", side: "long", entry: ref.NVDA * 0.978, size: 400, auto: true, openedAt: now - 3600e3 * 26, status: "open", tp: ref.NVDA * 1.015, sl: ref.NVDA * 0.96, platform: "alpaca" },
-            { id: uid(), traderId: "t1", symbol: "ETH", side: "long", entry: 3310, size: 500, auto: true, openedAt: now - 86400e3 * 6, status: "closed", exit: 3455, pnl: 21.9, closedAt: now - 86400e3 * 3 },
-            { id: uid(), traderId: "t5", symbol: "SOL", side: "long", entry: 178, size: 300, auto: false, openedAt: now - 86400e3 * 9, status: "closed", exit: 189.5, pnl: 19.38, closedAt: now - 86400e3 * 7 },
-            { id: uid(), traderId: "t2", symbol: "TSLA", side: "short", entry: 351, size: 350, auto: true, openedAt: now - 86400e3 * 12, status: "closed", exit: 356.2, pnl: -5.18, closedAt: now - 86400e3 * 11 },
-          ],
-          autoLog: [
-            { id: uid(), at: now - 3600e3 * 5 + 2000, level: "success", text: "Filled LONG BTC on Binance in 131ms. Stop and target attached.", traderId: "t1", symbol: "BTC" },
-            { id: uid(), at: now - 3600e3 * 5 + 1300, level: "info", text: "Market order sent to Binance: LONG $600 of BTC", traderId: "t1", symbol: "BTC" },
-            { id: uid(), at: now - 3600e3 * 5 + 700, level: "info", text: "Risk check passed: $600 within your daily cap", traderId: "t1", symbol: "BTC" },
-            { id: uid(), at: now - 3600e3 * 5, level: "info", text: "Signal received from Alex Trades: LONG BTC", traderId: "t1", symbol: "BTC" },
-          ],
-          xp: 650,
-          courseProgress: { "market-basics": [0, 1, 2, 3, 4, 5] },
-          txns: [
-            { id: uid(), type: "deposit", amount: 2500, method: "Visa •• 4242", at: now - 86400e3 * 14 },
-            { id: uid(), type: "subscription", amount: -49, method: "Autopilot plan", at: now - 86400e3 * 14 },
-          ],
-        })
-      },
-      logout: () => set({ ...initial }),
-      setRole: (role) => {
-        const u = get().user
-        if (u) set({ user: { ...u, role }, creatorPlan: role === "trader" ? true : get().creatorPlan, traderVerified: role === "trader" ? true : get().traderVerified })
-      },
-      verifyKyc: () => set((s) => ({ kyc: "verified", xp: s.xp + 50 })),
-      connect: (c) =>
-        set((s) => ({
-          connections: [...s.connections.filter((x) => x.id !== c.id), { ...c, connectedAt: Date.now() }],
-        })),
-      disconnect: (id) => set((s) => ({ connections: s.connections.filter((c) => c.id !== id) })),
-      deposit: (amount, method) =>
-        set((s) => ({
-          balance: s.balance + amount,
-          txns: [{ id: uid(), type: "deposit", amount, method, at: Date.now() }, ...s.txns],
-        })),
-      setPlan: (plan, billing) =>
-        set((s) => ({ plan, billing: billing ?? s.billing })),
-      setCreatorPlan: (on) => set({ creatorPlan: on }),
-      finishOnboarding: () => set((s) => ({ onboarded: true, xp: s.xp + 50 })),
-      follow: (traderId) =>
-        set((s) =>
-          s.following.some((f) => f.traderId === traderId)
-            ? s
-            : { following: [...s.following, { traderId, autopilot: s.plan === "auto" || s.plan === "pro", allocation: 1000 }] },
-        ),
-      unfollow: (traderId) => set((s) => ({ following: s.following.filter((f) => f.traderId !== traderId) })),
-      setAutopilot: (traderId, on) =>
-        set((s) => ({ following: s.following.map((f) => (f.traderId === traderId ? { ...f, autopilot: on } : f)) })),
-      setAllocation: (traderId, amount) =>
-        set((s) => ({ following: s.following.map((f) => (f.traderId === traderId ? { ...f, allocation: amount } : f)) })),
-      setAlerts: (a) => set((s) => ({ alerts: { ...s.alerts, ...a } })),
-      openPosition: (p, signalId) =>
-        set((s) => ({
-          positions: [{ ...p, id: uid(), openedAt: Date.now(), status: "open" }, ...s.positions],
-          executed: signalId ? [...s.executed, signalId] : s.executed,
-        })),
-      log: (e) => set((s) => ({ autoLog: [{ ...e, id: uid(), at: Date.now() }, ...s.autoLog].slice(0, 60) })),
-      closePosition: (id, exit, reason = "manual") =>
-        set((s) => ({
-          positions: s.positions.map((p) => {
-            if (p.id !== id) return p
-            const ret = p.side === "long" ? exit / p.entry - 1 : p.entry / exit - 1
-            return { ...p, status: "closed", exit, exitReason: reason, pnl: Math.round(p.size * ret * 100) / 100, closedAt: Date.now() }
-          }),
-        })),
-      receiveSignal: (sig) => set((s) => ({ liveSignals: [sig, ...s.liveSignals].slice(0, 30) })),
-      publishSignal: (sig) => set((s) => ({ publishedSignals: [sig, ...s.publishedSignals], xp: s.xp + 25 })),
-      addPost: (p) => set((s) => ({ posts: [p, ...s.posts] })),
-      toggleLike: (id) => set((s) => ({ likes: { ...s.likes, [id]: !s.likes[id] } })),
-      toggleSave: (id) => set((s) => ({ saves: { ...s.saves, [id]: !s.saves[id] } })),
-      vote: (postId, option) => set((s) => ({ votes: { ...s.votes, [postId]: option } })),
-      completeLesson: (course, lesson, xp) =>
-        set((s) => {
-          const done = s.courseProgress[course] ?? []
-          if (done.includes(lesson)) return s
-          return { courseProgress: { ...s.courseProgress, [course]: [...done, lesson] }, xp: s.xp + xp }
-        }),
-      buyCourse: (slug) => set((s) => ({ ownedCourses: [...s.ownedCourses, slug] })),
-      addXp: (n) => set((s) => ({ xp: s.xp + n })),
-      setRiskGuard: (r) => set((s) => ({ riskGuard: { ...s.riskGuard, ...r } })),
-      setTraderVerified: () => set({ traderVerified: true }),
-      reset: () => set({ ...initial }),
-    }),
-    {
-      name: "copyra-demo-v1",
-      skipHydration: true,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      partialize: ({ hydrated, ...rest }) => rest,
+export const useDemo = create<DemoState>()((set, get) => {
+  const derive = (signals: Signal[], positions: Position[], traderId: string | null) => ({
+    liveSignals: signals.filter((s) => s.status === "active"),
+    publishedSignals: traderId ? signals.filter((s) => s.traderId === traderId) : [],
+    executed: positions.map((p) => p.signalId).filter((x): x is string => !!x),
+  })
+  const saveF = (traderId: string) => {
+    const f = get().following.find((x) => x.traderId === traderId)
+    if (f) bg(saveFollow(f.traderId, f.autopilot, f.allocation))
+  }
+  return {
+    hydrated: false,
+    ...initial,
+    signals: [],
+    liveSignals: [],
+    publishedSignals: [],
+
+    setHydrated: () => set({ hydrated: true }),
+    load: (s) => {
+      const st = { ...get(), ...s }
+      set({ ...s, ...derive(st.signals, st.positions, st.traderId) })
     },
-  ),
-)
+    setSignals: (signals) => set((s) => ({ signals, ...derive(signals, s.positions, s.traderId) })),
+    setPositions: (positions) => set((s) => ({ positions, ...derive(s.signals, positions, s.traderId) })),
+    upsertPosition: (p) =>
+      set((s) => {
+        const positions = s.positions.some((x) => x.id === p.id) ? s.positions.map((x) => (x.id === p.id ? p : x)) : [p, ...s.positions]
+        return { positions, ...derive(s.signals, positions, s.traderId) }
+      }),
+    register: (user) => set({ user }),
+    login: (user) => set({ user }),
+    logout: async () => {
+      await supabase().auth.signOut()
+      set({ ...initial, ...derive(get().signals, [], null) })
+    },
+    setRole: (role) => {
+      const u = get().user
+      if (u) set({ user: { ...u, role }, creatorPlan: role === "trader" ? true : get().creatorPlan })
+    },
+    verifyKyc: () => set((s) => ({ kyc: "verified", xp: s.xp + 50 })),
+    connect: (c) => {
+      set((s) => ({ connections: [...s.connections.filter((x) => x.id !== c.id), { ...c, connectedAt: Date.now() }] }))
+      if (c.mode !== "wallet") bg(saveConnection({ id: c.id, mode: c.mode, canTrade: c.canTrade, balance: c.balance }))
+    },
+    disconnect: (id) => {
+      set((s) => ({ connections: s.connections.filter((c) => c.id !== id) }))
+      bg(removeConnection(id))
+    },
+    deposit: (amount, method) => {
+      set((s) => ({ balance: s.balance + amount, txns: [{ id: uid(), type: "deposit", amount, method, at: Date.now() }, ...s.txns] }))
+      bg(addTxn("deposit", amount, `${method} (simulated)`))
+    },
+    setPlan: (plan, billing) => set((s) => ({ plan, billing: billing ?? s.billing })),
+    setCreatorPlan: (on) => set({ creatorPlan: on }),
+    finishOnboarding: () => set((s) => ({ onboarded: true, xp: s.xp + 50 })),
+    follow: (traderId) => {
+      if (get().following.some((f) => f.traderId === traderId)) return
+      const s = get()
+      set({ following: [...s.following, { traderId, autopilot: s.plan === "auto" || s.plan === "pro", allocation: 1000 }] })
+      saveF(traderId)
+    },
+    unfollow: (traderId) => {
+      set((s) => ({ following: s.following.filter((f) => f.traderId !== traderId) }))
+      bg(removeFollow(traderId))
+    },
+    setAutopilot: (traderId, on) => {
+      set((s) => ({ following: s.following.map((f) => (f.traderId === traderId ? { ...f, autopilot: on } : f)) }))
+      saveF(traderId)
+    },
+    setAllocation: (traderId, amount) => {
+      set((s) => ({ following: s.following.map((f) => (f.traderId === traderId ? { ...f, allocation: amount } : f)) }))
+      clearTimeout(allocTimers[traderId])
+      allocTimers[traderId] = setTimeout(() => saveF(traderId), 500)
+    },
+    setAlerts: (a) => set((s) => ({ alerts: { ...s.alerts, ...a } })),
+    closePosition: async (id) => {
+      const r = await closePositionAction(id)
+      if (!r.ok) {
+        toast.error(r.error)
+        return
+      }
+      get().upsertPosition(r.data)
+      const pnl = r.data.pnl ?? 0
+      toast(`Closed ${r.data.symbol} at market`, { description: `${pnl >= 0 ? "+" : "−"}$${Math.abs(pnl).toFixed(2)} · paper trade` })
+      window.dispatchEvent(new Event("copyra:refresh"))
+    },
+    log: (e) => set((s) => ({ autoLog: [{ ...e, id: uid(), at: Date.now() }, ...s.autoLog].slice(0, 60) })),
+    addLog: (e) => set((s) => ({ autoLog: [...e, ...s.autoLog].slice(0, 60) })),
+    publishSignal: (sig) =>
+      set((s) => {
+        const signals = [sig, ...s.signals.filter((x) => x.id !== sig.id)]
+        return { signals, xp: s.xp + 25, ...derive(signals, s.positions, s.traderId) }
+      }),
+    addPost: (p) => {
+      set((s) => ({ posts: [p, ...s.posts] }))
+      if (p.kind === "text") bg(createPost({ kind: "text", body: p.text, traderId: get().traderId, tags: p.tags }).then((r) => (r.ok ? { ok: true as const } : r)))
+    },
+    toggleLike: (id) => {
+      const on = !get().likes[id]
+      set((s) => ({ likes: { ...s.likes, [id]: on } }))
+      bg(react(id, "like", on ? 1 : null))
+    },
+    toggleSave: (id) => {
+      const on = !get().saves[id]
+      set((s) => ({ saves: { ...s.saves, [id]: on } }))
+      bg(react(id, "save", on ? 1 : null))
+    },
+    vote: (postId, option) => {
+      set((s) => ({ votes: { ...s.votes, [postId]: option } }))
+      bg(react(postId, "vote", option))
+    },
+    completeLesson: (course, lesson, xp) => {
+      const done = get().courseProgress[course] ?? []
+      if (done.includes(lesson)) return
+      const lessons = [...done, lesson]
+      set((s) => ({ courseProgress: { ...s.courseProgress, [course]: lessons }, xp: s.xp + xp }))
+      bg(saveCourse(course, lessons, get().ownedCourses.includes(course)))
+    },
+    buyCourse: (slug) => {
+      set((s) => ({ ownedCourses: [...s.ownedCourses, slug] }))
+      bg(saveCourse(slug, get().courseProgress[slug] ?? [], true))
+    },
+    addXp: (n) => set((s) => ({ xp: s.xp + n })),
+    setRiskGuard: (r) => set((s) => ({ riskGuard: { ...s.riskGuard, ...r } })),
+    setTraderVerified: () => set({ traderVerified: true }),
+    reset: async () => {
+      await resetMyData()
+      await get().logout()
+    },
+  }
+})
 
 export const LEVELS = [
   { name: "Newcomer", at: 0 },

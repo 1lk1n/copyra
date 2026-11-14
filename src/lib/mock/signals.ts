@@ -24,6 +24,12 @@ export interface Signal {
   createdAt?: number
   note: string
   copilot: string
+  /** Set on signals stored in the database. */
+  outcome?: "target" | "stop" | "expired"
+  exit?: number
+  closedAt?: number
+  expiresAt?: number
+  live?: boolean
 }
 
 const NOTES_LONG = [

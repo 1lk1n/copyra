@@ -15,17 +15,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { COURSE_SHARE, creatorMonthlyEarnings, platformById, REVENUE_SHARE } from "@/lib/config"
 import { compact, int, maskUser, pct, usd } from "@/lib/format"
 import { mulberry32 } from "@/lib/mock/seed"
-import { signalsByTrader } from "@/lib/mock/signals"
-import { TRADERS } from "@/lib/mock/traders"
+import { DemoNote } from "@/components/app/demo-note"
+import { LiveStats } from "@/components/trading/live-stats"
+import { TRADERS, traderById } from "@/lib/mock/traders"
 import { useDemo } from "@/lib/store"
 
-const ME = TRADERS[0]
 const MONTHS = ["Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"]
 const PLAN_NAMES = ["Signals", "Autopilot", "Pro"]
 
 export function Studio() {
   const published = useDemo((s) => s.publishedSignals)
   const verified = useDemo((s) => s.traderVerified)
+  const traderId = useDemo((s) => s.traderId)
+  const ME = traderById(traderId ?? "t1")
   const monthly = creatorMonthlyEarnings(ME.followers)
   const courseIncome = 3410 * 79 * COURSE_SHARE / 12
 
@@ -50,8 +52,8 @@ export function Studio() {
     }))
   }, [])
 
-  const signals = [...published, ...signalsByTrader(ME.id)]
-  const next = TRADERS[0].rank === 1 ? null : TRADERS[TRADERS[0].rank - 2]
+  const signals = published
+  const next = ME.rank === 1 ? null : TRADERS[Math.min(ME.rank, TRADERS.length) - 2] ?? null
 
   return (
     <div className="space-y-6">
@@ -67,6 +69,9 @@ export function Studio() {
           </Button>
         }
       />
+
+      <LiveStats traderId={ME.id} />
+      <DemoNote>Earnings, payouts, the subscriber list and the one-year track record below are sample data. Payouts are not processed in the demo version.</DemoNote>
 
       <StatTiles
         items={[

@@ -4,12 +4,12 @@ import { MotionConfig } from "motion/react"
 import { useEffect } from "react"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { bootstrap } from "@/lib/db/sync"
 import { startPriceFeed } from "@/lib/prices"
-import { useDemo } from "@/lib/store"
 
 export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
-    Promise.resolve(useDemo.persist.rehydrate()).finally(() => useDemo.getState().setHydrated())
+    void bootstrap()
     return startPriceFeed()
   }, [])
 

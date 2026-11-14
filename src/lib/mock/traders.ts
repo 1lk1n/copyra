@@ -163,8 +163,52 @@ function buildTrader(i: number): Trader {
 
 export const TRADERS: Trader[] = DEFS.map((_, i) => buildTrader(i))
 
-export const traderById = (id: string) => TRADERS.find((t) => t.id === id)!
-export const traderBySlug = (slug: string) => TRADERS.find((t) => t.slug === slug)
+/** Sellers who signed up on the live site: no history yet, so every stat starts empty. */
+const EXTRA = new Map<string, Trader>()
+
+export function blankTrader(d: { id: string; slug: string; name: string; bio?: string; style?: string; markets?: Market[] }): Trader {
+  const initials = d.name.split(" ").map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase() || "?"
+  const h = [...d.id].reduce((a, c) => a + c.charCodeAt(0), 0)
+  return {
+    id: d.id,
+    slug: d.slug,
+    name: d.name,
+    initials,
+    gradient: GRADIENTS[h % GRADIENTS.length],
+    markets: d.markets?.length ? d.markets : ["crypto"],
+    style: d.style ?? "Swing",
+    bio: d.bio || "New seller on Copyra. Track record builds from the first live signal.",
+    level: "Rising",
+    rank: TRADERS.length + EXTRA.size + 1,
+    movement: 0,
+    joined: "New",
+    followers: 0,
+    seatsLeft: null,
+    equity: Array.from({ length: 365 }, () => 100),
+    roi: { d7: 0, d30: 0, d90: 0, y1: 0 },
+    winRate: 0,
+    maxDrawdown: 0,
+    risk: 5,
+    trades: 0,
+    avgHold: "—",
+    signalsPerWeek: 0,
+    followersProfit: 0,
+    followersInProfit: 0,
+    avgFollowerGain: 0,
+    platforms: [],
+    favorites: ["BTC", "ETH", "SOL"],
+    monthly: Array.from({ length: 12 }, () => 0),
+  }
+}
+
+export function registerTraders(list: Parameters<typeof blankTrader>[0][]) {
+  for (const d of list) if (!TRADERS.some((t) => t.id === d.id) && !EXTRA.has(d.id)) EXTRA.set(d.id, blankTrader(d))
+}
+export const extraTraders = () => [...EXTRA.values()]
+
+export const traderById = (id: string): Trader =>
+  TRADERS.find((t) => t.id === id) ?? EXTRA.get(id) ?? blankTrader({ id, slug: id, name: "Copyra seller" })
+export const traderBySlug = (slug: string) => TRADERS.find((t) => t.slug === slug) ?? [...EXTRA.values()].find((t) => t.slug === slug)
 
 export type Period = "d7" | "d30" | "d90" | "y1"
 export const PERIODS: { id: Period; label: string; days: number }[] = [

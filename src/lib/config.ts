@@ -137,10 +137,12 @@ export interface Platform {
   market: PlatformMarket
   icon?: string // key in BRAND_ICONS
   color: string
-  auth: "oauth" | "api"
+  auth: "oauth" | "api" | "wallet"
 }
 
 export const PLATFORMS: Platform[] = [
+  { id: "phantom", name: "Phantom", market: "crypto", color: "#AB9FF2", auth: "wallet" },
+  { id: "solflare", name: "Solflare", market: "crypto", color: "#FC7227", auth: "wallet" },
   { id: "binance", name: "Binance", market: "crypto", icon: "binance", color: "#F0B90B", auth: "api" },
   { id: "coinbase", name: "Coinbase", market: "crypto", icon: "coinbase", color: "#0052FF", auth: "oauth" },
   { id: "kraken", name: "Kraken", market: "crypto", color: "#5741D9", auth: "api" },

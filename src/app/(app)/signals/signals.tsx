@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { hasPlan } from "@/lib/config"
 import { executeSignal, sizeFor } from "@/lib/engine"
 import { pct, usd } from "@/lib/format"
-import { SIGNALS, type Signal } from "@/lib/mock/signals"
+import type { Signal } from "@/lib/mock/signals"
 import { traderById } from "@/lib/mock/traders"
 import { useDemo } from "@/lib/store"
 
@@ -33,10 +33,7 @@ function Action({ s, onOpen }: { s: Signal; onOpen: () => void }) {
             size="sm"
             variant="mint"
             className="flex-1"
-            onClick={() => {
-              const size = executeSignal(s, false)
-              toast.success(`Executed ${s.side} ${s.symbol}`, { description: `$${size} on your connected account` })
-            }}
+            onClick={() => void executeSignal(s)}
           >
             {auto ? <Bot /> : null} Execute · ${sizeFor(s.traderId)}
           </Button>
@@ -56,6 +53,7 @@ function Detail({ s }: { s: Signal }) {
       <CandleChart
         seed={s.id.length * 977 + s.symbol.charCodeAt(0)}
         last={live.price}
+        symbol={s.market === "crypto" ? s.symbol : undefined}
         lines={[
           { price: live.entry, color: "#9A4DFC", title: "Entry" },
           { price: live.tp1, color: "#3EE7A6", title: "TP1" },
@@ -111,10 +109,8 @@ function Copilot({ s }: { s: Signal }) {
 
 export function Signals() {
   const feed = useFeedSignals()
-  const following = useDemo((s) => s.following)
+  const closed = useFeedSignals("closed")
   const [open, setOpen] = useState<Signal | null>(null)
-  const ids = new Set(following.map((f) => f.traderId))
-  const closed = SIGNALS.filter((s) => s.status === "closed" && (ids.size === 0 || ids.has(s.traderId)))
 
   const grid = (list: Signal[]) => (
     <Stagger onMount className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3" gap={0.04}>

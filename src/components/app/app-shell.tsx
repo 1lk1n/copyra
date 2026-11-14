@@ -23,7 +23,6 @@ import { AmbientGlow } from "@/components/motion/ambient-glow"
 import { LiveDot } from "@/components/trading/bits"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { planById } from "@/lib/config"
-import { fireSignal, manageTick } from "@/lib/engine"
 import { usePrices } from "@/lib/prices"
 import { levelOf, useDemo } from "@/lib/store"
 import { cn } from "@/lib/utils"
@@ -60,25 +59,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (hydrated && !user) router.replace("/login")
   }, [hydrated, user, router])
-
-  // Live engine: followed traders publish signals; Autopilot copies and manages them.
-  const role = user?.role
-  useEffect(() => {
-    if (!hydrated || role !== "follower") return
-    let t: ReturnType<typeof setTimeout>
-    const loop = (delay: number) => {
-      t = setTimeout(() => {
-        fireSignal()
-        loop(16000 + Math.random() * 8000)
-      }, delay)
-    }
-    loop(8000)
-    const manage = setInterval(manageTick, 5000)
-    return () => {
-      clearTimeout(t)
-      clearInterval(manage)
-    }
-  }, [hydrated, role])
 
   const nav = user?.role === "trader" ? TRADER_NAV : FOLLOWER_NAV
   const isActive = (href: string) => pathname === href || (href !== "/studio" && pathname.startsWith(href + "/"))
@@ -136,7 +116,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Logo size={26} href="/dashboard" />
           </div>
           <span className="hidden items-center gap-1.5 rounded-full border border-white/8 px-2.5 py-1 text-[11px] text-muted-foreground sm:inline-flex">
-            <LiveDot className="size-1.5" /> {source === "live" ? "Live market data" : "Simulated market data"}
+            <LiveDot className="size-1.5" /> {source === "live" ? "Live crypto prices · paper trading" : "Connecting to market data…"}
           </span>
           <div className="ml-auto flex items-center gap-2">
             {user?.role === "follower" && plan && (
@@ -144,7 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {planById(plan)?.name} plan
               </Link>
             )}
-            <button onClick={() => user?.role === "follower" && fireSignal()} className="relative flex size-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/5 hover:text-white" aria-label="Notifications">
+            <button onClick={() => router.push(user?.role === "trader" ? "/studio" : "/signals")} className="relative flex size-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-white/5 hover:text-white" aria-label="Notifications">
               <Bell className="size-4.5" />
               <span className="absolute top-2 right-2 size-1.5 rounded-full bg-mint" />
             </button>
@@ -168,8 +148,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    onClick={() => {
-                      logout()
+                    onClick={async () => {
+                      await logout()
                       router.push("/")
                     }}
                   >
