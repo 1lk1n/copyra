@@ -144,7 +144,7 @@ export function PositionsTable({ rows, empty = "No positions yet." }: { rows: Po
                         {p.symbol} <SideTag side={p.side} />
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        {p.auto ? "Autopilot" : "Manual"} · {ago(Math.max(0, now - p.openedAt) / 1000)}
+                        {p.auto ? "Autopilot" : "Manual"} · {p.status === "closed" && p.exitReason && p.exitReason !== "manual" ? (p.exitReason === "target" ? "target hit" : "stop hit") : ago(Math.max(0, now - (p.closedAt ?? p.openedAt)) / 1000)}
                       </p>
                     </div>
                   </div>

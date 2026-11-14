@@ -23,7 +23,7 @@ export function CopySimulator({ traderId, className }: { traderId?: string; clas
   const series = t.equity.slice(-days)
 
   return (
-    <div className={cn("rounded-2xl border border-white/8 bg-card p-6", className)}>
+    <div className={cn("flex flex-col rounded-2xl border border-white/8 bg-card p-6", className)}>
       {!traderId && (
         <div className="mb-5 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
           {TRADERS.slice(0, 6).map((x) => (
@@ -47,7 +47,8 @@ export function CopySimulator({ traderId, className }: { traderId?: string; clas
       </div>
       <p className="mt-2 font-display text-3xl font-bold text-white tabular-nums">{usd(amount)}</p>
       <Slider className="mt-4" min={100} max={10000} step={100} value={[amount]} onValueChange={(v) => setAmount(v[0])} aria-label="Amount to copy" />
-      <div className="mt-6 grid items-end gap-4 rounded-xl bg-secondary p-4 sm:grid-cols-[1fr_auto]">
+      <div className="min-h-6 flex-1" />
+      <div className="grid items-end gap-4 rounded-xl bg-secondary p-4 sm:grid-cols-[1fr_auto]">
         <div>
           <p className="text-xs text-muted-foreground">Value today ({PERIODS.find((p) => p.id === period)!.label} ago → now)</p>
           <AnimatedNumber value={value} format={(n) => usd(n)} className="font-display text-4xl font-bold text-white" />
@@ -70,7 +71,7 @@ export function EarningsCalculator({ className }: { className?: string }) {
   const net = subs + courseIncome - CREATOR_PLAN.price
 
   return (
-    <div className={cn("rounded-2xl border border-white/8 bg-card p-6", className)}>
+    <div className={cn("flex flex-col rounded-2xl border border-white/8 bg-card p-6", className)}>
       <div className="space-y-6">
         <div>
           <div className="flex items-center justify-between text-sm">
@@ -91,7 +92,8 @@ export function EarningsCalculator({ className }: { className?: string }) {
           <Slider className="mt-3" min={0} max={200} step={5} value={[courses]} onValueChange={(v) => setCourses(v[0])} aria-label="Course sales" />
         </div>
       </div>
-      <div className="mt-6 rounded-xl bg-secondary p-4">
+      <div className="min-h-6 flex-1" />
+      <div className="rounded-xl bg-secondary p-4">
         <p className="text-xs text-muted-foreground">Your estimated monthly earnings</p>
         <AnimatedNumber value={net} format={(n) => usd(n)} className="font-display text-4xl font-bold text-mint" />
         <div className="mt-3 grid grid-cols-3 gap-2 text-xs">

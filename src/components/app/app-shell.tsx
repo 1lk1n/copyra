@@ -23,7 +23,7 @@ import { AmbientGlow } from "@/components/motion/ambient-glow"
 import { LiveDot } from "@/components/trading/bits"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { planById } from "@/lib/config"
-import { fireSignal } from "@/lib/engine"
+import { fireSignal, manageTick } from "@/lib/engine"
 import { usePrices } from "@/lib/prices"
 import { levelOf, useDemo } from "@/lib/store"
 import { cn } from "@/lib/utils"
@@ -61,22 +61,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (hydrated && !user) router.replace("/login")
   }, [hydrated, user, router])
 
-  // Live engine: followed traders publish signals every so often.
+  // Live engine: followed traders publish signals; Autopilot copies and manages them.
+  const role = user?.role
   useEffect(() => {
-    if (!hydrated || !user || user.role !== "follower") return
+    if (!hydrated || role !== "follower") return
     let t: ReturnType<typeof setTimeout>
-    const loop = () => {
-      t = setTimeout(
-        () => {
-          fireSignal()
-          loop()
-        },
-        25000 + Math.random() * 15000,
-      )
+    const loop = (delay: number) => {
+      t = setTimeout(() => {
+        fireSignal()
+        loop(16000 + Math.random() * 8000)
+      }, delay)
     }
-    loop()
-    return () => clearTimeout(t)
-  }, [hydrated, user])
+    loop(8000)
+    const manage = setInterval(manageTick, 5000)
+    return () => {
+      clearTimeout(t)
+      clearInterval(manage)
+    }
+  }, [hydrated, role])
 
   const nav = user?.role === "trader" ? TRADER_NAV : FOLLOWER_NAV
   const isActive = (href: string) => pathname === href || (href !== "/studio" && pathname.startsWith(href + "/"))

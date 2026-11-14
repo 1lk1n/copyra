@@ -85,18 +85,21 @@ export default function Home() {
           />
         </Reveal>
         <div className="mt-14 grid gap-6 lg:grid-cols-[1fr_1.35fr]">
-          <Reveal className="rounded-2xl border border-white/8 bg-card p-5">
+          <Reveal className="flex flex-col">
             <div className="mb-4 flex items-center justify-between">
               <p className="flex items-center gap-2 font-semibold text-white">
                 <LiveDot /> Latest transactions
               </p>
               <DemoChip />
             </div>
-            <div className="h-[460px] overflow-hidden mask-b-from-80%">
-              <LiveTradesFeed />
+            {/* the feed is absolutely positioned so the card takes the row height set by the leaderboard */}
+            <div className="relative min-h-[420px] flex-1 overflow-hidden rounded-2xl border border-white/8 bg-card lg:min-h-0">
+              <div className="absolute inset-0 p-3 mask-b-from-75%">
+                <LiveTradesFeed />
+              </div>
             </div>
           </Reveal>
-          <Reveal delay={0.1}>
+          <Reveal delay={0.1} className="flex flex-col">
             <div className="mb-4 flex items-center justify-between">
               <p className="flex items-center gap-2 font-semibold text-white">
                 <Trophy className="size-4 text-brand-light" /> Top traders this quarter
@@ -105,7 +108,7 @@ export default function Home() {
                 Full leaderboard <ArrowRight className="size-4" />
               </Link>
             </div>
-            <LeaderboardTable limit={5} controls={false} morph={false} dense />
+            <LeaderboardTable limit={5} controls={false} morph={false} dense className="flex flex-1 flex-col" />
           </Reveal>
         </div>
       </section>
@@ -116,7 +119,7 @@ export default function Home() {
           <SectionHeading eyebrow="How both sides win" title="Followers grow their money. Traders get paid for their skill." />
         </Reveal>
         <div className="mt-14 grid gap-6 lg:grid-cols-2">
-          <Reveal>
+          <Reveal className="flex flex-col">
             <div className="mb-4 flex items-center gap-3">
               <span className="flex size-10 items-center justify-center rounded-xl bg-mint/15 text-mint">
                 <UserRoundCheck className="size-5" />
@@ -126,9 +129,9 @@ export default function Home() {
                 <p className="text-sm text-muted-foreground">Expert moves without the screen time.</p>
               </div>
             </div>
-            <CopySimulator />
+            <CopySimulator className="flex-1" />
           </Reveal>
-          <Reveal delay={0.1}>
+          <Reveal delay={0.1} className="flex flex-col">
             <div className="mb-4 flex items-center gap-3">
               <span className="flex size-10 items-center justify-center rounded-xl bg-brand/20 text-brand-light">
                 <Megaphone className="size-5" />
@@ -138,7 +141,7 @@ export default function Home() {
                 <p className="text-sm text-muted-foreground">Turn a proven record into recurring income.</p>
               </div>
             </div>
-            <EarningsCalculator />
+            <EarningsCalculator className="flex-1" />
           </Reveal>
         </div>
       </section>

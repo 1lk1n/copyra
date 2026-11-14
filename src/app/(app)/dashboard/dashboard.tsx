@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useMemo } from "react"
 import { Panel, PageHeader, PositionsTable, StatTiles, usePortfolio } from "@/components/app/ui"
 import { SignalList } from "@/components/app/signal-list"
+import { AutopilotStatusBar } from "@/components/app/autopilot-live"
 import { TraderAvatar } from "@/components/brand/trader-avatar"
 import { AnimatedNumber } from "@/components/motion/primitives"
 import { Delta, LiveDot } from "@/components/trading/bits"
@@ -58,6 +59,8 @@ export function Dashboard() {
           </>
         }
       />
+
+      <AutopilotStatusBar />
 
       <StatTiles
         items={[

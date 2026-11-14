@@ -103,7 +103,7 @@ export function LeaderboardTable({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-white/8 bg-card">
+      <div className="flex-1 overflow-hidden rounded-2xl border border-white/8 bg-card">
         <div className={cn("hidden grid-cols-[56px_minmax(0,2.2fr)_1fr_1fr_1fr_1.3fr_110px_120px] items-center gap-3 border-b border-white/6 px-4 py-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase", lg("lg:grid"))}>
           <span>Rank</span>
           <span>Trader</span>
