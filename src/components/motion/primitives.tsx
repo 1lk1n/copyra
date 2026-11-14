@@ -76,17 +76,25 @@ export function StaggerItem({ children, className, y = 20, ...rest }: { children
   )
 }
 
+const PRESETS = {
+  int: (n: number) => Math.round(n).toLocaleString("en-US"),
+  millions: (n: number) => `${(n / 1e6).toFixed(1)}M`,
+}
+
 export function CountUp({
   value,
-  format = (n) => Math.round(n).toLocaleString("en-US"),
+  format: fmt,
+  preset = "int",
   className,
   duration = 1.6,
 }: {
   value: number
   format?: (n: number) => string
+  preset?: keyof typeof PRESETS
   className?: string
   duration?: number
 }) {
+  const format = fmt ?? PRESETS[preset]
   const ref = useRef<HTMLSpanElement>(null)
   const inView = useInView(ref, { once: true, margin: "-10% 0px" })
   const [shown, setShown] = useState(false)
