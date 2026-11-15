@@ -10,7 +10,7 @@ const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 const PASSWORD = "copyra-demo-2026"
 
 const FOLLOWERS: Record<string, [string, boolean, number][]> = {
-  "sam@copyra.demo": [["t1", true, 1500], ["t3", true, 1000], ["t5", true, 800], ["t8", false, 800]],
+  "sam@copyra.demo": [["t1", true, 1500], ["t3", true, 1000], ["t5", true, 800], ["t8", false, 800], ["t10", false, 800]],
   "mia@copyra.demo": [["t1", true, 2000], ["t8", true, 1200], ["t10", true, 600]],
   "omar@copyra.demo": [["t3", true, 900], ["t5", true, 1500], ["t10", true, 1000]],
   "lena@copyra.demo": [["t1", true, 700], ["t5", true, 500], ["t8", true, 2500]],
@@ -38,11 +38,19 @@ async function login(email: string) {
 }
 
 async function restore(sb: SupabaseClient, uid: string, email: string) {
-  await sb.from("follows").upsert(FOLLOWERS[email].map(([trader_id, autopilot, allocation]) => ({ user_id: uid, trader_id, autopilot, allocation })))
+  await sb.from("follows").upsert(FOLLOWERS[email].map(([trader_id, autopilot, allocation]) => ({ user_id: uid, trader_id, autopilot: MANUAL ? false : autopilot, allocation })))
   await sb.from("connections").upsert({ user_id: uid, platform: "binance", mode: "api", can_trade: true, simulated: true, balance: CONN[email] }, { onConflict: "user_id,platform" })
   await sb.from("profiles").update({ plan: "auto", onboarded: true, kyc: "verified" }).eq("id", uid)
   return settlePositions(sb, uid)
 }
+
+// --manual: switch off Autopilot for the demo followers first, so new signals are not copied (execute by hand or switch Autopilot on in the app)
+const MANUAL = process.argv.includes("--manual")
+// --style standard|swing|scalp: one style for every signal instead of the plan default
+const STYLE_ARG = process.argv.indexOf("--style")
+const STYLE = STYLE_ARG > 0 ? (process.argv[STYLE_ARG + 1] as Style) : null
+// --no-balance: follow the trend on every coin instead of capping one direction at 60%
+const NO_BALANCE = process.argv.includes("--no-balance")
 
 async function main() {
   const arg = process.argv.indexOf("--signals")
@@ -57,10 +65,13 @@ async function main() {
 
   const analyses = new Map<string, Analysis>()
   for (const sym of new Set(picks.map((p) => p[2]))) analyses.set(sym, await analyze(sym))
-  const drafts = picks.map(([traderId, name, sym, style]) => ({ traderId, name, style, a: analyses.get(sym)!, d: draftFrom(analyses.get(sym)!, style) }))
+  const drafts = picks.map(([traderId, name, sym, planStyle]) => {
+    const style = STYLE ?? planStyle
+    return { traderId, name, style, a: analyses.get(sym)!, d: draftFrom(analyses.get(sym)!, style) }
+  })
 
   // Balance the book: at most 60% in one direction, flipping the weakest-conviction ones to range trades.
-  const maxSame = Math.ceil(drafts.length * 0.6)
+  const maxSame = NO_BALANCE ? drafts.length : Math.ceil(drafts.length * 0.6)
   for (const side of ["long", "short"] as const) {
     const same = drafts.filter((x) => x.d.side === side).sort((x, y) => Math.abs(x.a.score) - Math.abs(y.a.score))
     let excess = same.length - maxSame

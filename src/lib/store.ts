@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { create } from "zustand"
 import { resetMyData } from "./actions/account"
 import { addTxn, createPost, react, removeConnection, removeFollow, saveConnection, saveCourse, saveFollow } from "./actions/social"
-import { closePosition as closePositionAction } from "./actions/trading"
+import { autopilotCatchUp, closePosition as closePositionAction } from "./actions/trading"
 import type { PlanId } from "./config"
 import type { Post } from "./mock/feed"
 import type { Signal, Side } from "./mock/signals"
@@ -203,9 +203,23 @@ export const useDemo = create<DemoState>()((set, get) => {
     publishedSignals: traderId ? signals.filter((s) => s.traderId === traderId) : [],
     executed: positions.map((p) => p.signalId).filter((x): x is string => !!x),
   })
-  const saveF = (traderId: string) => {
+  const saveF = (traderId: string, catchUp = false) => {
     const f = get().following.find((x) => x.traderId === traderId)
-    if (f) bg(saveFollow(f.traderId, f.autopilot, f.allocation))
+    if (!f) return
+    const saved = saveFollow(f.traderId, f.autopilot, f.allocation)
+    bg(saved)
+    // switching Autopilot on also copies the trader's signals that are still open
+    if (catchUp && f.autopilot && (get().plan === "auto" || get().plan === "pro"))
+      saved.then(async (r) => {
+        if (!r.ok) return
+        const c = await autopilotCatchUp(traderId)
+        if (!c.ok) return toast.error(c.error)
+        if (c.data.reason === "no-account") return toast("Autopilot is on", { description: "Connect an account with trading enabled to start copying." })
+        if (c.data.copied > 0) {
+          toast.success(`Autopilot copied ${c.data.copied} open signal${c.data.copied > 1 ? "s" : ""}`, { description: "Paper trades at the live price, stop and target attached." })
+          window.dispatchEvent(new Event("copyra:refresh"))
+        }
+      })
   }
   return {
     hydrated: false,
@@ -256,7 +270,7 @@ export const useDemo = create<DemoState>()((set, get) => {
       if (get().following.some((f) => f.traderId === traderId)) return
       const s = get()
       set({ following: [...s.following, { traderId, autopilot: s.plan === "auto" || s.plan === "pro", allocation: 1000 }] })
-      saveF(traderId)
+      saveF(traderId, true)
     },
     unfollow: (traderId) => {
       set((s) => ({ following: s.following.filter((f) => f.traderId !== traderId) }))
@@ -264,7 +278,7 @@ export const useDemo = create<DemoState>()((set, get) => {
     },
     setAutopilot: (traderId, on) => {
       set((s) => ({ following: s.following.map((f) => (f.traderId === traderId ? { ...f, autopilot: on } : f)) }))
-      saveF(traderId)
+      saveF(traderId, on)
     },
     setAllocation: (traderId, amount) => {
       set((s) => ({ following: s.following.map((f) => (f.traderId === traderId ? { ...f, allocation: amount } : f)) }))

@@ -3,7 +3,7 @@
 import { PLATFORMS } from "@/lib/config"
 import { toPosition, toSignal, type SignalRow } from "@/lib/db/map"
 import { traderById } from "@/lib/mock/traders"
-import { COINS, livePrice } from "@/lib/server/market"
+import { COINS, firstTouch, getCandles, getPrices, livePrice } from "@/lib/server/market"
 import { settlePositions } from "@/lib/server/settle"
 import { draftSignal, roundP } from "@/lib/server/signal-gen"
 import { requireUser, run } from "@/lib/supabase/server"
@@ -144,6 +144,55 @@ export async function executeSignal(signalId: string) {
       { user_id: uid, level: "success", text: `Filled ${s.side.toUpperCase()} ${s.symbol} at ${fmt(price)}. Stop and target attached.`, trader_id: s.trader_id, symbol: s.symbol, signal_id: s.id },
     ])
     return { position: toPosition(pos), platform: name }
+  })
+}
+
+/**
+ * Autopilot was just switched on for a trader: also copy that trader's signals that are still open
+ * (not expired, target and stop not yet touched on real candles, live price still between them).
+ */
+export async function autopilotCatchUp(traderId: string) {
+  return run(async () => {
+    const { sb, uid } = await requireUser()
+    const [{ data: p }, { data: f }, { data: conns }, { data: sigs }, { data: mine }] = await Promise.all([
+      sb.from("profiles").select("plan, risk_guard").eq("id", uid).single(),
+      sb.from("follows").select("allocation, autopilot").eq("user_id", uid).eq("trader_id", traderId).maybeSingle(),
+      sb.from("connections").select("platform").eq("user_id", uid).eq("can_trade", true).order("created_at"),
+      sb.from("signals").select("*").eq("trader_id", traderId).gt("expires_at", new Date().toISOString()).order("created_at"),
+      sb.from("positions").select("signal_id").eq("user_id", uid).not("signal_id", "is", null),
+    ])
+    if (!f?.autopilot || (p?.plan !== "auto" && p?.plan !== "pro")) return { copied: 0, reason: "off" as const }
+    const conn = (conns ?? []).find((c) => PLATFORMS.find((x) => x.id === c.platform)?.market === "crypto")
+    if (!conn) return { copied: 0, reason: "no-account" as const }
+    const taken = new Set((mine ?? []).map((m) => m.signal_id))
+    const open = (sigs ?? []).filter((s) => !taken.has(s.id) && COINS.includes(s.symbol))
+    if (!open.length) return { copied: 0, reason: "none" as const }
+
+    const prices = await getPrices()
+    const candles = Object.fromEntries(await Promise.all([...new Set(open.map((s) => s.symbol as string))].map(async (sym) => [sym, await getCandles(sym, "5m", 1000).catch(() => [])] as const)))
+    const name = PLATFORMS.find((x) => x.id === conn.platform)?.name ?? conn.platform
+    const trader = traderById(traderId).name
+    const size = copySize(Number(f.allocation ?? 1000), p?.plan, (p?.risk_guard ?? {}) as { dailyCap?: number; volSizing?: boolean })
+    let copied = 0
+    for (const s of open) {
+      const price = prices[s.symbol]?.price
+      if (!price) continue
+      if (firstTouch(s.side, +s.tp1, +s.sl, Date.parse(s.created_at), candles[s.symbol] ?? []).hit) continue // already resolved
+      if (entryBlocked(s.side, price, +s.tp1, +s.sl)) continue
+      const entry = roundP(price)
+      const { error } = await sb
+        .from("positions")
+        .insert({ user_id: uid, signal_id: s.id, trader_id: traderId, symbol: s.symbol, side: s.side, entry, size, tp: s.tp1, sl: s.sl, platform: conn.platform, auto: true })
+      if (error) continue
+      copied++
+      const side = String(s.side).toUpperCase()
+      await sb.from("activity").insert([
+        { user_id: uid, level: "info", text: `Autopilot on for ${trader}: copying open signal ${side} ${s.symbol}`, trader_id: traderId, symbol: s.symbol, signal_id: s.id },
+        { user_id: uid, level: "info", text: `Paper order sent to ${name}: ${side} $${size} of ${s.symbol}`, trader_id: traderId, symbol: s.symbol, signal_id: s.id },
+        { user_id: uid, level: "success", text: `Filled ${side} ${s.symbol} at ${fmt(entry)} (live price). Stop and target attached.`, trader_id: traderId, symbol: s.symbol, signal_id: s.id },
+      ])
+    }
+    return { copied, reason: copied ? ("ok" as const) : ("none" as const) }
   })
 }
 

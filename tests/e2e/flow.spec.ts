@@ -94,6 +94,34 @@ test("a published signal reaches the follower live and Autopilot copies it", asy
   await sctx.close()
 })
 
+test("switching Autopilot on copies the seller's signals that are still open", async ({ browser, request }) => {
+  const traderId = "u" + seller.uid.replace(/-/g, "").slice(0, 10)
+  ok(await follower.sb.from("follows").update({ autopilot: false }).eq("user_id", follower.uid).eq("trader_id", traderId))
+  // an open signal published while the follower's Autopilot was off: alert only, no copy
+  const price = (await (await request.get("/api/prices")).json()).ETH.price as number
+  const sig = ok(
+    await seller.sb
+      .from("signals")
+      .insert({ trader_id: traderId, symbol: "ETH", side: "short", entry: price, tp1: price * 0.95, tp2: price * 0.9, sl: price * 1.1, timeframe: "4H", note: "catch-up test" })
+      .select("id")
+      .single(),
+  )
+  expect(ok(await follower.sb.from("positions").select("id").eq("signal_id", sig.id))).toHaveLength(0)
+
+  const ctx = await browser.newContext()
+  const page = await ctx.newPage()
+  await login(page, follower)
+  await page.goto("/autopilot")
+  await page.getByRole("switch", { name: `Autopilot ${seller.name}` }).click()
+  await expect(page.getByText("Autopilot copied 1 open signal")).toBeVisible()
+  await expect(page.getByText(/Autopilot on for .*: copying open signal SHORT ETH/)).toBeVisible()
+
+  const pos = ok(await follower.sb.from("positions").select("auto, status, side, tp, sl").eq("signal_id", sig.id).single())
+  expect(pos).toMatchObject({ auto: true, status: "open", side: "short" })
+  expect(Number(pos.tp)).toBeCloseTo(price * 0.95, 2)
+  await ctx.close()
+})
+
 test("Phantom connects with a signed ownership proof and real balances", async ({ browser }) => {
   const ctx = await browser.newContext()
   const address = await fakePhantom(ctx)
