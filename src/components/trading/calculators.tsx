@@ -108,6 +108,7 @@ export function EarningsCalculator({ className }: { className?: string }) {
           <div>
             <p className="text-muted-foreground">Creator plan</p>
             <p className="font-semibold text-white tabular-nums">−{usd(CREATOR_PLAN.price)}</p>
+            <p className="text-[10px] text-mint">$0 for the first {CREATOR_PLAN.freeSeats} sellers</p>
           </div>
         </div>
       </div>

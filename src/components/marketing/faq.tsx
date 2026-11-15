@@ -6,6 +6,7 @@ export const FAQ_GENERAL: [string, string][] = [
   ["What’s the difference between Signals and Autopilot?", "Signals sends you every trade idea on Telegram and Gmail and lets you execute in one tap. Autopilot places the trades for you on your connected account, within the limits you set, so you don’t need to watch the screen."],
   ["Can I lose money?", "Yes. Trading carries risk and even great traders have losing periods. That’s why every signal has a stop, and why you can set per-trade amounts, daily caps and auto-pause rules."],
   ["How do traders get paid?", "Traders on the Creator plan receive 70% of the subscription revenue their followers bring, plus 85% of their course sales, paid out monthly."],
+  ["What does it cost to sell signals?", "The Creator plan is $29 a month, and it is free for the first 30 sellers who join."],
   ["Can I cancel anytime?", "Yes. Plans are monthly or yearly and you can cancel or switch plans at any time from Settings."],
 ]
 

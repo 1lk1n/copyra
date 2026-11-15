@@ -12,7 +12,7 @@ import { EquityChart } from "@/components/trading/equity-chart"
 import { SignalCard } from "@/components/trading/signal-card"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { COURSE_SHARE, creatorMonthlyEarnings, platformById, REVENUE_SHARE } from "@/lib/config"
+import { COURSE_SHARE, CREATOR_PLAN, creatorMonthlyEarnings, platformById, REVENUE_SHARE } from "@/lib/config"
 import { compact, int, maskUser, pct, usd } from "@/lib/format"
 import { mulberry32 } from "@/lib/mock/seed"
 import { DemoNote } from "@/components/app/demo-note"
@@ -218,7 +218,7 @@ export function Studio() {
                 </li>
                 <li className="flex justify-between rounded-xl bg-secondary/70 px-3 py-2">
                   <span className="text-muted-foreground">Creator plan</span>
-                  <span className="text-white">−$29</span>
+                  <span className="text-mint">$0 · free for the first {CREATOR_PLAN.freeSeats} sellers</span>
                 </li>
               </ul>
             </Panel>

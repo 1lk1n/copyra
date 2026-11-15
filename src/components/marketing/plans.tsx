@@ -7,6 +7,7 @@ import { useState } from "react"
 import { Stagger, StaggerItem } from "@/components/motion/primitives"
 import { Button } from "@/components/ui/button"
 import { CREATOR_PLAN, PLANS, YEARLY_DISCOUNT, type Plan, type PlanId } from "@/lib/config"
+import { useFreeSellerSeats } from "@/lib/db/seller-seats"
 import { cn } from "@/lib/utils"
 
 export function BillingToggle({ yearly, onChange }: { yearly: boolean; onChange: (y: boolean) => void }) {
@@ -110,6 +111,7 @@ export function PricingPlans({ showCreator = true }: { showCreator?: boolean }) 
 
 export function CreatorStrip({ yearly = false }: { yearly?: boolean }) {
   const price = yearly ? Math.round(CREATOR_PLAN.price * (1 - YEARLY_DISCOUNT)) : CREATOR_PLAN.price
+  const seatsLeft = useFreeSellerSeats()
   return (
     <div id="creator" className="mt-6 grid scroll-mt-28 gap-6 rounded-2xl border border-mint/25 bg-linear-to-r from-mint/[0.07] via-card to-card p-6 md:grid-cols-[1fr_1.4fr_auto] md:items-center">
       <div>
@@ -120,6 +122,14 @@ export function CreatorStrip({ yearly = false }: { yearly?: boolean }) {
           ${price}
           <span className="text-sm font-normal text-muted-foreground"> / month</span>
         </p>
+        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-mint px-2.5 py-1 text-xs font-bold text-navy">
+          <Sparkles className="size-3.5" /> Free for the first {CREATOR_PLAN.freeSeats} sellers
+        </p>
+        {seatsLeft != null && (
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            {seatsLeft > 0 ? `${seatsLeft} of ${CREATOR_PLAN.freeSeats} free spots left` : "All free spots are taken"}
+          </p>
+        )}
       </div>
       <ul className="grid gap-2 sm:grid-cols-2">
         {CREATOR_PLAN.features.map((f) => (

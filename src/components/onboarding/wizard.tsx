@@ -190,7 +190,7 @@ export function OnboardingWizard() {
             (role === "trader" ? (
               <div>
                 <CreatorStrip />
-                <p className="mt-3 text-xs text-muted-foreground">Selecting continue starts your Creator plan. First 14 days free.</p>
+                <p className="mt-3 text-xs text-muted-foreground">The first 30 sellers get the Creator plan free; after that it is $29 a month. Selecting continue starts your plan.</p>
               </div>
             ) : (
               <div>

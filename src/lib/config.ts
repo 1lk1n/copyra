@@ -24,7 +24,7 @@ export const PLANS: Plan[] = [
     id: "base",
     name: "Signals",
     tier: "Base",
-    price: 19,
+    price: 29,
     tagline: "See the move. Make it yourself.",
     description: "Real-time signals from verified traders, delivered where you already are.",
     features: [
@@ -42,7 +42,7 @@ export const PLANS: Plan[] = [
     id: "auto",
     name: "Autopilot",
     tier: "Mid",
-    price: 49,
+    price: 59,
     tagline: "Trades placed for you, around the clock.",
     description: "Everything in Signals, plus automated copy-trading. No screen time needed.",
     features: [
@@ -61,7 +61,7 @@ export const PLANS: Plan[] = [
     id: "pro",
     name: "Pro",
     tier: "Pro",
-    price: 99,
+    price: 119,
     tagline: "Your own trading desk.",
     description: "Everything in Autopilot, plus an AI copilot, smarter risk controls and research tools.",
     features: [
@@ -87,6 +87,7 @@ export const hasPlan = (current: PlanId | null, needed: PlanId) =>
 export const CREATOR_PLAN = {
   name: "Creator",
   price: 29,
+  freeSeats: 30, // the first 30 sellers to sign up pay nothing
   tagline: "Turn your track record into income.",
   features: [
     "Verified profile and leaderboard placement",
@@ -100,7 +101,7 @@ export const CREATOR_PLAN = {
 
 export const REVENUE_SHARE = 0.7
 export const COURSE_SHARE = 0.85
-export const AVG_PLAN_PRICE = 42
+export const AVG_PLAN_PRICE = 54 // illustrative blended price across the three follower plans
 export const AVG_TRADERS_FOLLOWED = 2.5
 
 export const creatorMonthlyEarnings = (followers: number) =>
